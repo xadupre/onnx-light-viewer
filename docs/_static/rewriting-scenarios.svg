@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" role="img" aria-labelledby="title description">
+  <title id="title">Saved rewritings and pending operations</title>
+  <desc id="description">Selecting a named rewriting applies it to the original graph. Selecting None restores the original and clears pending operations. Unfuse Last undoes an operation and Refuse Next reapplies a pending step.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#91d9c6"/>
+    </marker>
+  </defs>
+  <rect width="960" height="300" rx="12" fill="#101c2d"/>
+  <g fill="#1c3045" stroke="#7895b2" stroke-width="1.5">
+    <rect x="25" y="95" width="235" height="100" rx="8"/>
+    <rect x="365" y="95" width="230" height="100" rx="8"/>
+    <rect x="700" y="95" width="235" height="100" rx="8"/>
+  </g>
+  <g fill="none" stroke="#91d9c6" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M265 120H355"/><path d="M360 170H270"/>
+    <path d="M600 120H690"/><path d="M695 170H605"/>
+  </g>
+  <g fill="#edf7ff" font-family="system-ui, sans-serif" font-size="16" text-anchor="middle">
+    <text x="142" y="135">Original graph</text><text x="142" y="160">None selected</text>
+    <text x="480" y="135">Applied operations</text><text x="480" y="160">Current model</text>
+    <text x="817" y="135">Pending operations</text><text x="817" y="160">Previous model</text>
+    <text x="310" y="108" font-size="13">Select name</text><text x="310" y="195" font-size="13">Select None</text>
+    <text x="645" y="108" font-size="13">Unfuse Last</text><text x="645" y="195" font-size="13">Refuse Next</text>
+    <text x="480" y="255">Undo and replay operate on in-memory edits; Save writes a copy.</text>
+  </g>
+</svg>
