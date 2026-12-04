@@ -162,7 +162,7 @@ test("nightly coverage retains the three reports as a workflow artifact", () => 
 test("CI runs unit tests on Linux, Windows and macOS ARM64 without building documentation", () => {
   const source = workflow("tests.yml");
   assert.match(source, /runs-on: \$\{\{ matrix\.os \}\}/);
-  assert.match(source, /os: \[ubuntu-latest, windows-latest, macos-latest\]/);
+  assert.match(source, /os: \[ubuntu-24\.04, windows-latest, macos-latest\]/);
   assert.match(source, /run: npm test/);
   assert.doesNotMatch(source, /sphinx/);
   assert.match(source, /uses: actions\/setup-python@/);
