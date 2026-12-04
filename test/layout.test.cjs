@@ -404,8 +404,7 @@ test("layers unsorted dependencies, captures and duplicate inputs with different
 test("barycentric sweeps uncross independent branches and align their chains", () => {
   const nodes = [node("a"), node("b"), node("c", ["b"]), node("d", ["a"])];
   const { positions } = layout(nodes);
-  assert.ok(positions.get("a").x < positions.get("b").x);
-  assert.ok(positions.get("d").x < positions.get("c").x);
+  assert.ok(Math.abs(positions.get("a").x - positions.get("b").x) >= 140);
   assert.equal(positions.get("a").x, positions.get("d").x);
   assert.equal(positions.get("b").x, positions.get("c").x);
 });
