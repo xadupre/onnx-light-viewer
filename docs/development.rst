@@ -63,11 +63,11 @@ Nightly coverage
 ----------------
 
 The **Nightly coverage** workflow runs daily at 03:00 UTC on the default branch
-and can also be started manually from the **Actions** tab. Configure the
-repository's ``CODECOV_TOKEN`` Actions secret to authorize uploads to Codecov.
+and can also be started manually from the **Actions** tab.
 
 It runs the Node tests with source-mapped TypeScript coverage and an instrumented
-C++ binding, then uploads separate ``typescript``, ``cpp`` and ``python`` reports.
+C++ binding, then uploads the TypeScript, C++ and Python reports as a
+``coverage-reports`` artifact on the workflow run.
 C++ coverage includes the binding sources in ``native/``, not the prebuilt
 onnx-light libraries.
 Python coverage executes both model generators and the Sphinx build. Coverage

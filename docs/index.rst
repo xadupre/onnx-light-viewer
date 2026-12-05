@@ -13,10 +13,6 @@ Last generated: |today|
    :target: https://github.com/xadupre/onnx-light-viewer/actions/workflows/tests.yml
    :alt: CI
 
-.. image:: https://codecov.io/gh/xadupre/onnx-light-viewer/branch/main/graph/badge.svg
-   :target: https://codecov.io/gh/xadupre/onnx-light-viewer
-   :alt: Code coverage
-
 ONNX Light Viewer explores ONNX models in VS Code, powered by native onnx-light.
 onnx-light speeds up model loading by loading a single ONNX file without loading
 its weights.

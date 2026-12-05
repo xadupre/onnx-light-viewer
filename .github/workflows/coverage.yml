@@ -56,27 +56,12 @@ jobs:
             node --test test/*.test.cjs
       - name: Generate C++ coverage report
         run: python -m gcovr --root . --filter 'native/' --cobertura build/coverage/cpp.xml build/native
-      - name: Upload TypeScript coverage
-        uses: codecov/codecov-action@v7.1.1
+      - name: Upload coverage reports
+        uses: actions/upload-artifact@v7
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: build/coverage/typescript/lcov.info
-          flags: typescript
-          disable_search: true
-          fail_ci_if_error: true
-      - name: Upload C++ coverage
-        uses: codecov/codecov-action@v7.1.1
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: build/coverage/cpp.xml
-          flags: cpp
-          disable_search: true
-          fail_ci_if_error: true
-      - name: Upload Python coverage
-        uses: codecov/codecov-action@v7.1.1
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: build/coverage/python.xml
-          flags: python
-          disable_search: true
-          fail_ci_if_error: true
+          name: coverage-reports
+          path: |
+            build/coverage/typescript/lcov.info
+            build/coverage/cpp.xml
+            build/coverage/python.xml
+          if-no-files-found: error
