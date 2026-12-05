@@ -149,10 +149,20 @@ test("Python tooling pins both SDKs to 0.2.8 and selects full Linux SDK wheels",
   assert.match(requirements, /^onnx-light-cpu==0\.2\.8$/m);
 });
 
+test("nightly coverage retains the three reports as a workflow artifact", () => {
+  const source = workflow("coverage.yml");
+  assert.match(source, /uses: actions\/upload-artifact@/);
+  assert.match(source, /name: coverage-reports/);
+  assert.match(source, /build\/coverage\/typescript\/lcov\.info/);
+  assert.match(source, /build\/coverage\/cpp\.xml/);
+  assert.match(source, /build\/coverage\/python\.xml/);
+  assert.match(source, /if-no-files-found: error/);
+});
+
 test("CI runs unit tests on Linux, Windows and macOS ARM64 without building documentation", () => {
   const source = workflow("tests.yml");
   assert.match(source, /runs-on: \$\{\{ matrix\.os \}\}/);
-  assert.match(source, /os: \[ubuntu-latest, windows-latest, macos-latest\]/);
+  assert.match(source, /os: \[ubuntu-24\.04, windows-latest, macos-latest\]/);
   assert.match(source, /run: npm test/);
   assert.doesNotMatch(source, /sphinx/);
   assert.match(source, /uses: actions\/setup-python@/);

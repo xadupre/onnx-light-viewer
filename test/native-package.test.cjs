@@ -51,7 +51,11 @@ test("the native package loads after relocation without SDK search paths", (t) =
   );
   for (const library of libraries) {
     if (/^(?:lib)*onnx_|^(?:lib)?ml_cpu_compute/.test(path.basename(library))) {
-      assert.equal(path.dirname(library), directory, library);
+      assert.equal(
+        path.dirname(library).replace(/^\\\\\?\\/, ""),
+        directory,
+        library,
+      );
     }
   }
 });
