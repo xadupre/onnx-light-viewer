@@ -11,6 +11,9 @@ inspector. Entries support Tab followed by Enter or Space; dragging the
 operator's header still moves it. Each graph in a graph-list attribute has its
 own entry. The current graph-name button remains in the compact graph header.
 Open its menu to choose child graphs, functions or an ancestor.
+When more than four graph names would appear in the header, only the current
+graph stays visible. Its dropdown lists the full parent path in order, from
+the model to the immediate parent, and keeps pipeline models accessible.
 
 Nested graphs retain enclosing opsets and captured tensor/initializer
 information. Captured values appear as input ports; captured initializers stay

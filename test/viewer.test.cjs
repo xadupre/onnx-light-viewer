@@ -14626,6 +14626,54 @@ test("graph names, node/initializer counts and pending rewritings share one head
   );
 });
 
+test("long function paths move from the header into the graph-name dropdown", (t) => {
+  const { document, window, messages, load } = openViewer(t);
+  const breadcrumbs = [
+    { name: "Model", path: [] },
+    ...Array.from({ length: 5 }, (_, index) => ({
+      name: `example::Function${index + 1}`,
+      path: Array.from({ length: index + 1 }, (_, node) => ({
+        node,
+        function: node,
+      })),
+    })),
+  ];
+  const nav = document.getElementById("graph-navigation");
+  load({ ...demoGraph, breadcrumbs: breadcrumbs.slice(0, 4) });
+  assert.deepEqual(
+    [...nav.querySelectorAll("button")].map((button) => button.textContent),
+    breadcrumbs.slice(0, 4).map(({ name }) => name),
+  );
+
+  load({ ...demoGraph, breadcrumbs });
+  const current = nav.querySelector('[aria-current="page"]');
+  assert.equal(nav.children.length, 1);
+  assert.equal(current.textContent, breadcrumbs.at(-1).name);
+  current.dispatchEvent(
+    new window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+  );
+  const parents = [
+    ...document.querySelectorAll(
+      '#graph-switcher [aria-label="Parent graphs"] [role="menuitem"]',
+    ),
+  ];
+  assert.deepEqual(
+    parents.map((button) => [
+      button.textContent,
+      JSON.parse(button.dataset.path),
+    ]),
+    breadcrumbs.slice(0, -1).map(({ name, path }) => [name, path]),
+  );
+  assert.equal(document.activeElement, parents[0]);
+  parents.at(-1).click();
+  assert.equal(document.getElementById("graph-switcher").hidden, true);
+  assert.equal(messages.at(-1).type, "navigate");
+  assert.equal(
+    JSON.stringify(messages.at(-1).path),
+    JSON.stringify(breadcrumbs.at(-2).path),
+  );
+});
+
 test("graph-name menu switches real subgraphs, siblings and parents with keyboard dismissal", (t) => {
   const { document, window, messages, load } = openViewer(t);
   const model = loadModel(
