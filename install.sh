@@ -31,6 +31,7 @@ fi
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd -- "$ROOT"
+unset ONNX_LIGHT_VIEWER_SDK_VERSION
 if (( local_sdk )); then
   source "$ROOT/scripts/local-sdks.sh"
   require_local_sdks "$ROOT"

@@ -6,6 +6,7 @@ Notable changes to ONNX Light Viewer, newest first.
 ------------------
 
 - Restore release packaging by aligning VS Code type definitions with the minimum supported version and preventing independent Dependabot updates.
+- Launch with `start.sh --version VERSION` to use matching prebuilt GitHub C++ SDK releases without compiling either SDK.
 - Open truncated operator attribute values in full from the **Op** panel, with a copy button.
 - `start.sh` builds against the pinned SDK releases by default, like `install.sh`; `start.sh --local` links the sibling SDKs.
 - Outline `layers.<n>` blocks from `pkg.onnxscript.name_scopes` with a dashed line; clicking an outline highlights its nodes, at any zoom level.

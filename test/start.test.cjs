@@ -45,6 +45,7 @@ require("node:fs").appendFileSync(process.env.COMMANDS_FILE, JSON.stringify({
   command: ${JSON.stringify(command)},
   args: process.argv.slice(2),
   localSdk: process.env.ONNX_LIGHT_VIEWER_USE_LOCAL_SDK,
+  sdkVersion: process.env.ONNX_LIGHT_VIEWER_SDK_VERSION,
 }) + "\\n");
 `,
       { mode: 0o755 },
@@ -69,13 +70,15 @@ require("node:fs").appendFileSync(process.env.COMMANDS_FILE, JSON.stringify({
   };
 }
 
-for (const local of [false, true]) {
-  test(`the launcher bypasses the remote CLI and forces the developed ONNX editor with ${local ? "local" : "pinned"} SDKs`, async (t) => {
+for (const mode of ["pinned", "local", "release"]) {
+  test(`the launcher bypasses the remote CLI and forces the developed ONNX editor with ${mode} SDKs`, async (t) => {
     if (process.platform === "win32") {
       t.skip("The shell launcher requires a POSIX environment");
       return;
     }
     const { temporary, project, bin, commandsFile, env } = createProject(t);
+    const local = mode === "local";
+    const sdkVersion = mode === "release" ? "0.2.11" : undefined;
     if (!local) {
       rmSync(path.join(temporary, "onnx-light", "CMakeLists.txt"));
       rmSync(path.join(temporary, "onnx-light-cpu", "CMakeLists.txt"));
@@ -102,7 +105,10 @@ require("node:fs").writeFileSync(process.env.LAUNCH_ARGUMENTS_FILE, JSON.stringi
     );
     execFileSync(
       "bash",
-      [path.join(project, "start.sh"), ...(local ? ["--local"] : [])],
+      [
+        path.join(project, "start.sh"),
+        ...(local ? ["--local"] : sdkVersion ? ["--version", sdkVersion] : []),
+      ],
       {
         cwd: temporary,
         env: {
@@ -111,6 +117,7 @@ require("node:fs").writeFileSync(process.env.LAUNCH_ARGUMENTS_FILE, JSON.stringi
             path.delimiter,
           ),
           ONNX_LIGHT_VIEWER_USE_LOCAL_SDK: "1",
+          ONNX_LIGHT_VIEWER_SDK_VERSION: "0.2.8",
           VSCODE_IPC_HOOK_CLI: "/unused/test-vscode.sock",
           LAUNCH_ARGUMENTS_FILE: argumentsFile,
         },
@@ -138,6 +145,7 @@ require("node:fs").writeFileSync(process.env.LAUNCH_ARGUMENTS_FILE, JSON.stringi
           command: "npm",
           args: ["run", "compile"],
           ...(local ? { localSdk: "1" } : {}),
+          ...(sdkVersion ? { sdkVersion } : {}),
         },
       ],
     );
@@ -208,7 +216,11 @@ for (const local of [false, true]) {
         [path.join(project, "install.sh"), ...(local ? ["--local"] : [])],
         {
           cwd: temporary,
-          env: { ...env, ONNX_LIGHT_VIEWER_USE_LOCAL_SDK: "1" },
+          env: {
+            ...env,
+            ONNX_LIGHT_VIEWER_USE_LOCAL_SDK: "1",
+            ONNX_LIGHT_VIEWER_SDK_VERSION: "0.2.11",
+          },
           stdio: "pipe",
         },
       );
