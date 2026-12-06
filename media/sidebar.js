@@ -11,14 +11,10 @@ function createSidebar({
     metadata: "show-metadata",
   };
   function revealSidebarPanel(panel) {
-    const controls = byId("sidebar-controls");
-    const controlsHeight =
-      getComputedStyle(controls).position === "sticky"
-        ? controls.offsetHeight
-        : 0;
+    if (panel.hidden) return;
     panel.parentElement.scrollTop = Math.max(
       0,
-      panel.offsetTop - controlsHeight - 12,
+      panel.previousElementSibling.offsetTop - 12,
     );
   }
   for (const id of [

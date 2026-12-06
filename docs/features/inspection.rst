@@ -1,9 +1,8 @@
 Operator and tensor inspection
 ==============================
 
-The buttons **Op**, **Data**, **Find**, **Symbolic** and **Rewritings** at the top of the right sidebar
-show or hide their panels independently. Visible panels stack vertically,
-with **Find** above **Op**, each in a separate bordered box. **Op** contains
+The right sidebar buttons are stacked vertically. Click a button to unfold its
+section directly below it, and click it again to fold the section. **Op** contains
 operator and tensor details, **Data** contains metadata and lifetime analysis, **Find** searches nodes,
 and **Rewritings** manages fusion patterns. **Op** and **Find** are initially visible.
 The sidebar includes **Open**, **Save** and **Convert** alongside the inspection
@@ -22,9 +21,11 @@ automatically in VS Code's user-directory extension storage and restored on
 reopening, including after closing the application. Passwords and model data are
 not included in these preferences.
 
-.. image:: ../_static/inspection.png
-   :alt: Reshape inspector showing opset, IR version, tensor dimensions and an initializer.
-   :width: 240px
+.. figure:: ../_static/inspection.png
+   :alt: Vertical sidebar with the Reshape inspector expanded between the Op and Data buttons.
+   :width: 300px
+
+   The inspector opens directly below **Op**.
 
 Select a node to see its name, domain-qualified opset, the model's IR version,
 inputs, outputs and typed attributes. Scalar and list values appear below the

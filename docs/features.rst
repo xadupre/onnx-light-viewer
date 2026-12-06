@@ -261,10 +261,10 @@ See :doc:`features/inspection`. External or omitted payloads are not read for
 previews; this is not a full tensor-data browser.
 
 .. figure:: _static/feature-inspection.png
-   :alt: Reshape inspector showing domain-qualified opset, IR version, tensors and initializer details.
+   :alt: Selected Reshape node with its tensor details open below Op in the vertical sidebar.
    :width: 100%
 
-   Operator details accompany the selected graph node.
+   **Op** unfolds the selected node's details directly below the button.
 
 Tensor statistics
 ^^^^^^^^^^^^^^^^^

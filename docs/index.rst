@@ -28,7 +28,7 @@ transform or save models; inspection alone does none of these. See
 :doc:`getting_started` for a guided inspection and copyable shell/Python examples.
 
 .. figure:: _static/viewer-snapshot.png
-   :alt: ONNX Light Viewer showing a graph with symbolic tensor shapes and the Reshape node's parameters.
+   :alt: ONNX Light Viewer showing a graph with symbolic shapes and the Reshape inspector open below Op in the vertical sidebar.
    :width: 75%
 
    Explore tensor shapes and inspect the selected node's parameters.

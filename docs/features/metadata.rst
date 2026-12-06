@@ -5,7 +5,7 @@ Metadata and lifetimes
    :alt: Metadata inspector with native constant, tag and tensor lifetime analysis.
    :width: 240px
 
-**Data**, at the top of the right sidebar, toggles native constant, tag and lifetime
+**Data** in the right sidebar toggles native constant, tag and lifetime
 analysis, alongside stored model, graph, node and connected-tensor metadata.
 Like the other panel toggles, it is highlighted only while its panel is open.
 Refresh status and colors belong to **Refresh metadata**, not **Data**.
