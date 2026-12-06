@@ -62,6 +62,8 @@ They do not download public models or require installed exporters.
 
 The **Tests** GitHub Actions workflow builds the binding, runs the tests and
 checks JavaScript/C++ formatting on pull requests and pushes to ``main``.
+Its ``main-sdks`` job also builds ``main`` of onnx-light and onnx-light-cpu on
+Linux and links the viewer against them with ``ONNX_LIGHT_VIEWER_USE_LOCAL_SDK=1``.
 The separate weekly documentation workflow and nightly coverage workflow build
 Sphinx with warnings treated as errors.
 Test results appear in the PR's **Checks** tab; scheduled runs appear in the
