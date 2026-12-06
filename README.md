@@ -36,10 +36,10 @@ assets; the viewer does not install those packages. See the
 
 Requires Node.js 22+, npm, VS Code 1.96+ with `code` on `PATH`, CMake 3.24+,
 a C++20 compiler, and OpenSSL development packages.
-By default, the viewer builds against the SDK releases pinned in
-`CMakeLists.txt`. To use local SDKs instead (`--local`), keep `../onnx-light`
-and `../onnx-light-cpu` alongside this checkout, and build and install
-onnx-light's C++ package into its checkout first
+By default, the viewer uses the onnx-light C++ release and builds the
+onnx-light-cpu sources pinned in `CMakeLists.txt`. To use local SDKs instead
+(`--local`), keep `../onnx-light` and `../onnx-light-cpu` alongside this
+checkout, and build and install onnx-light's C++ package into its checkout first
 (`../onnx-light/lib/cmake/onnx_light` must exist).
 Build onnx-light-cpu with `ONNX_LIGHT_CPU_WITH_ONNX_LIGHT=ON` using the matching
 onnx-light SDK. The viewer looks for the prebuilt CPU libraries in
@@ -60,6 +60,12 @@ download and cache the selected file. After editing the application, close the
 development window and run `./start.sh` again.
 Run `./start.sh --local` to link the prebuilt local SDKs instead; it fails if
 either checkout is missing.
+
+To use matching prebuilt C++ GitHub releases instead, replace `VERSION` with a
+released version and run `./start.sh --version VERSION`. Both releases must
+provide an archive with a SHA256 digest for your platform, and the CPU archive
+must include its onnx-light integration target and headers. Neither SDK is
+compiled in this mode.
 
 To package and install this checkout into VS Code, run `./install.sh --local`.
 It reuses the prebuilt SDKs. Without `--local`, `./install.sh` builds the

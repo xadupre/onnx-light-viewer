@@ -19,12 +19,13 @@ jobs:
       - run: git ls-files -z '*.cc' '*.h' | xargs -0 clang-format-18 --dry-run --Werror
 
   tests:
-    name: Unit tests and formatting (${{ matrix.os }})
+    name: Unit tests and formatting (SDK 0.2.11, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    env:
+      ONNX_LIGHT_VIEWER_SDK_VERSION: "0.2.11"
     strategy:
       fail-fast: false
       matrix:
-        # onnx-light 0.2.8 does not build with GCC 15 (onnx-light#6006).
         os: [ubuntu-24.04, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v7

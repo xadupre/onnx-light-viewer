@@ -38,7 +38,11 @@ for (const script of ["install.sh", "start.sh"]) {
         const result = run([option]);
         assert.equal(result.status, 0, result.stderr);
         assert.ok(
-          result.stdout.includes(`Usage: ${script} [--local] [--help]`),
+          result.stdout.includes(
+            script === "start.sh"
+              ? "Usage: start.sh [--local | --version VERSION] [--help]"
+              : "Usage: install.sh [--local] [--help]",
+          ),
         );
         assert.equal(result.stderr, "");
       }
@@ -60,6 +64,25 @@ for (const script of ["install.sh", "start.sh"]) {
           result.stderr,
           /command not found|Required command/,
         );
+      }
+
+      if (script === "start.sh") {
+        for (const args of [
+          ["--version"],
+          ["--version", ""],
+          ["--version", "../0.2.11"],
+          ["--version", "0.2.11;echo"],
+          ["--version", "--local"],
+          ["--local", "--version", "0.2.11"],
+          ["--version", "0.2.11", "--local"],
+        ]) {
+          const result = run(args);
+          assert.equal(result.status, 2, JSON.stringify(args));
+          assert.doesNotMatch(
+            result.stderr,
+            /command not found|Required command/,
+          );
+        }
       }
     },
   );

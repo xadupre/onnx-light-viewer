@@ -6,7 +6,7 @@ Requirements
 
 * Node.js 22+, npm and VS Code 1.96+ with the desktop ``code`` command on ``PATH``.
 * CMake 3.24+, a C++20 compiler and OpenSSL development packages.
-* Internet access to download the pinned SDK releases and npm dependencies.
+* Internet access to download the pinned SDKs and npm dependencies.
 * For ``--local`` only: sibling checkouts ``../onnx-light`` and
   ``../onnx-light-cpu``. The local onnx-light C++ package must already be built
   and installed into its checkout (``../onnx-light/lib/cmake/onnx_light``).
@@ -26,6 +26,17 @@ This builds the extension against the SDK releases pinned in ``CMakeLists.txt``
 and opens a VS Code development window with a small Relu model.
 ``./start.sh --local`` links the prebuilt sibling SDKs instead and fails if
 either checkout is missing.
+To select prebuilt GitHub C++ releases, replace ``VERSION`` with a version
+published by both SDKs:
+
+.. code-block:: bash
+
+   ./start.sh --version VERSION
+
+This mode does not compile either SDK. Both releases need a C++ archive for the
+platform, and the CPU archive must contain its onnx-light integration target and
+headers. Incomplete archives fail with an error.
+
 Choose **Open**, then **Local file** to open your own
 ``.onnx`` file or **Hugging Face** to enter a repository ID, repository URL or
 ONNX file URL, then download and cache the selected file.

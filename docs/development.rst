@@ -31,9 +31,17 @@ the matching SDK. The CPU build directory defaults to
 Shared SDK libraries are copied into ``dist/native/`` so the packaged extension
 does not depend on sibling paths at runtime. ``--local`` never downloads SDK releases.
 
-``./start.sh`` and ``./install.sh`` without ``--local``, and ``npm run compile`` without
-``ONNX_LIGHT_VIEWER_USE_LOCAL_SDK=1``, use the
-published SDK versions pinned in ``CMakeLists.txt`` for CI and release builds.
+``start.sh --version VERSION`` uses matching prebuilt C++ archives from the two
+GitHub releases, without compiling either SDK. The archives must have SHA256
+values in the GitHub release metadata. The CPU archive must export
+``onnx_light_cpu::lib_onnx_light_cpu_kernels`` and its registration headers.
+The same selection can be used for a manual build with
+``ONNX_LIGHT_VIEWER_SDK_VERSION=VERSION npm run compile``.
+
+``./start.sh`` without options, ``./install.sh`` without ``--local``, and
+``npm run compile`` without an SDK selection use the versions pinned in
+``CMakeLists.txt`` for CI and release builds: the onnx-light C++ release and the
+onnx-light-cpu source release.
 The binding must match the extension host's OS and architecture, including Linux
 for Remote WSL.
 
