@@ -98,17 +98,153 @@ export function webviewHtml(
         </div>
         <div id="sidebar-resizer" role="separator" tabindex="0" aria-label="Resize side panel" aria-orientation="vertical" aria-controls="graph-panels" title="Drag to resize the side panel, or use Left and Right arrow keys"></div>
         <aside id="graph-panels" aria-label="Graph panels">
-          <nav id="sidebar-controls" aria-label="Sidebar panels and model actions">
-            <button id="open-model" class="icon-button" title="Show or hide the model file selector" aria-expanded="false" aria-controls="open-panel">Open</button>
-            <button id="save-model" class="icon-button" disabled title="Show or hide model save options" aria-expanded="false" aria-controls="save-options" aria-describedby="save-status">Save</button>
-            <button id="show-find" class="icon-button" aria-expanded="true" aria-controls="find-panel" title="Show or hide node search">Find</button>
-            <button id="show-operator" class="icon-button" aria-expanded="true" aria-controls="operator-panel" title="Show or hide operator and tensor details">Op</button>
-            <button id="show-metadata" class="icon-button" aria-expanded="false" aria-controls="metadata-panel" title="Show or hide native constants, tags, lifetimes and stored metadata">Data</button>
-            <button id="show-symbolic" class="icon-button" aria-expanded="false" aria-controls="symbolic-panel" title="Show or hide symbolic dimension and model checks">Symbolic</button>
-            <button id="export-model" class="icon-button" title="Convert a model to ONNX with Python" aria-expanded="false" aria-controls="export-panel">Convert</button>
-            <button id="optimize-model" class="icon-button" disabled title="Show or hide full native model optimization" aria-expanded="false" aria-controls="optimization-panel">Optimize${fusionHourglass}</button>
-            <button id="fuse-pattern" class="icon-button" disabled title="Show rewriting steps and add native patterns" aria-expanded="false" aria-controls="fusion-panel">Rewritings${fusionHourglass}</button>
-          </nav>
+          <button id="open-model" class="icon-button" title="Show or hide the model file selector" aria-expanded="false" aria-controls="open-panel">Open</button>
+          <section id="open-panel" class="inspector-panel file-panel" aria-labelledby="open-title" hidden>
+            <h2 id="open-title" class="eyebrow panel-title">Open model</h2>
+            <div id="open-source" class="source-picker" role="group" aria-label="Model source">
+              <button id="open-source-local" type="button" data-source="local" aria-pressed="true">Local file</button>
+              <button id="open-source-huggingface" type="button" data-source="huggingface" aria-pressed="false">Hugging Face</button>
+              <button id="open-source-foundry" type="button" data-source="foundry" aria-pressed="false">Foundry Local</button>
+              <button id="open-source-backend" type="button" data-source="backend" aria-pressed="false">Backend tests</button>
+            </div>
+            <section id="hf-discovery" aria-labelledby="hf-search-title" hidden>
+              <h3 id="hf-search-title">1. Find an ONNX model</h3>
+              <p id="hf-search-help">Choose a task, then enter a model name or author and click Search (or press Enter). Leave the name blank for popular models.</p>
+              <form id="hf-search-form">
+                <label for="hf-task">Task</label>
+                <select id="hf-task" aria-describedby="hf-search-help">${huggingFaceTasks.map(({ value, label }) => `<option value="${value}">${label}</option>`).join("")}</select>
+                <label for="hf-query">Model name or author</label>
+                <div class="hub-search-row"><input id="hf-query" type="search" placeholder="e.g. MiniLM, bert, whisper" autocomplete="off" aria-describedby="hf-search-help"><button class="primary" type="submit">Search</button></div>
+              </form>
+              <h3 id="hf-results-title">Popular ONNX models</h3>
+              <p id="hf-search-status" role="status"></p>
+              <ul id="hf-search-results" class="file-list" aria-label="Hugging Face ONNX repositories"></ul>
+            </section>
+            <section id="foundry-discovery" aria-labelledby="foundry-title" hidden>
+              <h3 id="foundry-title">Foundry Local models</h3>
+              <p>Download directly from Microsoft's public catalog. No Foundry installation, SDK, CLI or Python is required. All package files, including external weights and tokenizer assets, are cached in the download directory configured in Settings.</p>
+              <label for="foundry-device">Model target</label>
+              <select id="foundry-device"><option value="cpu">CPU</option><option value="gpu">GPU</option><option value="npu">NPU</option><option value="">All devices</option></select>
+              <button id="foundry-refresh" type="button">Refresh catalog</button>
+              <p id="foundry-status" role="status"></p>
+              <p>Variants whose catalog memory estimate exceeds local RAM (CPU/NPU) or detected NVIDIA VRAM (CUDA/TensorRT) are hidden. Unknown requirements or GPU capacities remain visible and are marked unverified. Estimates are not guarantees: KV cache and runtime overhead may require additional memory. Hardware compatibility is not checked.</p>
+              <p>Select a variant, then click Download and open (or double-click it). Review its license before downloading. Opening does not run the model.</p>
+            </section>
+            <details id="open-browser" hidden><summary id="open-browser-title">Or enter a repository / URL</summary></details>
+            <form id="open-form">
+              <p id="open-format" role="status">Format is detected automatically when opening; directories are runtime packages.</p>
+              <label id="open-file-label" for="open-file">Model file or package path</label>
+              <input id="open-file" type="text" required autocomplete="off">
+              <select id="open-file-history" aria-label="Recent model paths" disabled><option value="">Choose a recent path...</option></select>
+              <div id="open-path-options" class="path-picker-actions" role="group" aria-label="Model path selection">
+                <button id="open-path-browse" type="button" aria-haspopup="dialog" aria-controls="open-path-dialog">Browse folders...</button>
+                <button id="open-native-picker" type="button">VS Code file picker...</button>
+                <button id="open-native-folder-picker" type="button">VS Code folder picker...</button>
+              </div>
+              <div id="open-package-options" hidden>
+                <button id="inspect-open-package" type="button">Inspect package</button>
+                <label for="open-package-model">Model inside the package</label><select id="open-package-model" disabled><option value="">Use the package default model</option></select>
+                <p id="open-package-status" role="status"></p>
+                <p>Select the model to view; hardware compatibility is not selected automatically. All assets are preserved when saving a package. Provider kernels are still required for execution.</p>
+              </div>
+              <p id="loaded-format" role="status"></p>
+              <label for="open-password">Password (encrypted models only)</label>
+              <input id="open-password" type="password" autocomplete="off">
+              <progress id="open-progress" aria-label="Opening model or package" aria-describedby="open-progress-status" hidden></progress><p id="open-progress-status" role="status" hidden></p>
+              <p id="open-error" role="alert"></p>
+              <footer><button id="cancel-open" type="button">Close</button><button id="open-submit" class="primary" type="submit">Open model</button></footer>
+            </form>
+          </section>
+          <button id="save-model" class="icon-button" disabled title="Show or hide model save options" aria-expanded="false" aria-controls="save-options" aria-describedby="save-status">Save</button>
+          <section id="save-options" class="inspector-panel file-panel" aria-labelledby="save-title" hidden>
+            <h2 id="save-title" class="eyebrow panel-title">Save model copy</h2>
+            <form id="save-form">
+              <label for="save-container">What to save</label>
+              <select id="save-container"><option value="model">Model file</option><option value="generic">Generic runtime package (models + weights)</option><option value="genai" disabled>GenAI runtime package (+ configuration + tokenizer)</option><option value="compiled" disabled>Compiled EPContext package (+ provider assets)</option></select>
+              <div id="save-package-layout-options" hidden><label for="save-package-layout">Package container</label><select id="save-package-layout"><option value="archive">ZIP archive (.ortpackage)</option><option value="directory">Directory</option></select></div>
+              <label id="save-file-label" for="save-file">File name or path</label>
+              <div class="save-path-field">
+                <div class="save-path-combobox">
+                  <input id="save-file" type="text" value="model-copy.onnx" required autocomplete="off" aria-describedby="save-path-help">
+                  <select id="save-file-history" aria-label="Recent destination paths" title="Choose a recent destination" disabled hidden><option value="">Choose a recent path...</option></select>
+                  <svg class="save-history-arrow" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 4 6 8 10 4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+                </div>
+                <button id="save-path-browse" type="button" aria-label="Choose output file">Browse...</button>
+              </div>
+              <p id="save-path-help">Choose the output file, including its name. Browse selects a path; Save copy writes it.</p>
+              <p id="save-package-note" hidden>Choose a new .ortpackage archive or directory. Save preserves all package assets and replaces only the selected model with its current edits. GenAI and compiled packages require an existing package; Save does not generate a tokenizer, GenAI configuration or provider compilation.</p>
+              <fieldset class="save-grid">
+                <legend>Model serialization, weight storage and encryption</legend>
+                <label><input type="radio" name="save-format" value="embedded-plain" checked>ONNX protobuf (.onnx) or pipeline (.pipe-onnx), with embedded weights</label>
+                <label><input type="radio" name="save-format" value="ort" aria-describedby="ort-save-note">ORT FlatBuffer model (.ort), with embedded weights</label>
+                <p id="ort-save-note">Native ORT FlatBuffer for full ONNX Runtime builds, not minimal builds. Single models only; unsupported SDK constructs report an error.</p>
+                <label><input type="radio" name="save-format" value="embedded-encrypted">Encrypted .onnx.enc file, including all weights</label>
+                <label><input type="radio" name="save-format" value="external-plain">Model or pipeline and separate weight files</label>
+                <label class="unavailable"><input type="radio" name="save-format" value="external-encrypted" disabled aria-describedby="external-encryption-note">Separate encrypted weight files (unavailable)</label>
+                <p id="external-encryption-note">Unavailable in onnx-light. ONNX Runtime does not decrypt weight files natively; the application must decrypt them before loading. <a href="https://github.com/xadupre/onnx-light/issues/5533">Track native support</a>.</p>
+                <label><input type="radio" name="save-format" value="reuse-plain">Reuse unchanged external files</label>
+                <p>For reuse, save in the source folder. Embedded weights still need saving.</p>
+              </fieldset>
+              <div id="external-size" hidden>
+                <label for="weight-file-size">Maximum weight file size (MiB)</label>
+                <input id="weight-file-size" type="number" min="1" max="8589934591" step="1" value="5120" required disabled aria-describedby="weight-size-note">
+                <p id="weight-size-note">1 MiB = 1,048,576 bytes. A tensor cannot span files; choose a size large enough for the largest tensor.</p>
+              </div>
+              <div id="save-encryption" hidden>
+                <label for="save-password">Password</label><input id="save-password" type="password" autocomplete="new-password">
+                <label for="save-confirmation">Confirm password</label><input id="save-confirmation" type="password" autocomplete="new-password">
+              </div>
+              <label><input id="save-rewritings" type="checkbox">Include fusion rewritings</label>
+              <label><input id="save-overwrite" type="checkbox">Replace an existing destination copy</label>
+              <progress id="save-progress" aria-label="Saving model or package" aria-describedby="save-progress-status" hidden></progress><p id="save-progress-status" role="status" hidden></p>
+              <p id="save-options-error" role="alert"></p>
+              <footer><button id="cancel-save" type="button">Close</button><button id="save-submit" class="primary" type="submit">Save copy</button></footer>
+            </form>
+          </section>
+          <button id="show-find" class="icon-button" aria-expanded="true" aria-controls="find-panel" title="Show or hide node search">Find</button>
+          <section id="find-panel" class="inspector-panel" aria-labelledby="find-title">
+            <h2 id="find-title" class="eyebrow panel-title">Find</h2>
+            <form id="find-node" role="search"><label for="node-search">Find node or operator</label><div class="node-search-controls"><input id="node-search" type="search" placeholder="Name or operator" aria-controls="node-search-suggestions" autocomplete="off"><button type="submit" title="Go to the next matching node" aria-label="Go to the next matching node">Go</button></div><span id="node-search-result" role="status"></span><ul id="node-search-suggestions" aria-label="Matching nodes" hidden></ul></form>
+          </section>
+          <button id="show-operator" class="icon-button" aria-expanded="true" aria-controls="operator-panel" title="Show or hide operator and tensor details">Op</button>
+          <section id="operator-panel" class="inspector-panel" aria-labelledby="operator-title">
+            <h2 id="operator-title" class="eyebrow panel-title">INSPECTOR</h2>
+            <div class="inspector-heading"><h2 id="node-title">No model loaded</h2><button id="show-doc" disabled aria-haspopup="dialog">Doc</button></div><p id="node-description">Open an ONNX model to explore its connections.</p><div id="node-constant-status" hidden></div>
+            <button id="open-function" class="icon-button" hidden>Open function</button>
+            <div id="node-details"><dl><dt id="node-name-label">NODE NAME</dt><dd id="node-name">—</dd><dt>OPSET</dt><dd id="node-opset">—</dd><dt>IR VERSION</dt><dd id="node-ir-version">—</dd></dl>
+            <details class="inspector-section" open><summary>Inputs <span id="input-count">0</span></summary><ul id="node-inputs"></ul></details>
+            <details class="inspector-section" open><summary>Outputs <span id="output-count">0</span></summary><ul id="node-outputs"></ul></details>
+            <details id="node-captures" class="inspector-section" open hidden><summary>Captured inputs</summary><ul id="captured-inputs"></ul></details>
+            <section id="node-parameters" hidden>
+              <details class="inspector-section" open><summary>Attributes <span id="attribute-count">0</span></summary><ul id="node-attributes"></ul></details>
+              <details class="inspector-section" open><summary>Initializers <span id="parameter-count">0</span></summary><ul id="node-initializers"></ul></details>
+            </section>
+            <details id="node-constants" class="inspector-section" open hidden><summary>Constants <span id="constant-count">0</span></summary><ul id="constant-nodes"></ul></details>
+            <section id="scope-initializers" hidden>
+              <h3 class="eyebrow">Graph initializers</h3>
+              <details class="inspector-section" open><summary>Initializers <span id="dense-initializer-count">0</span></summary><ul id="scope-dense-initializers"></ul></details>
+              <details class="inspector-section" open><summary>Sparse initializers <span id="sparse-initializer-count">0</span></summary><ul id="scope-sparse-initializers"></ul></details>
+              <details class="inspector-section" open><summary>Encoded initializers <span id="encoded-initializer-count">0</span></summary><ul id="scope-encoded-initializers"></ul></details>
+            </section>
+            <details id="scope-functions" class="inspector-section" open hidden>
+              <summary>Local functions <span id="function-count">0</span></summary><ul id="local-functions"></ul>
+            </details></div>
+          </section>
+          <button id="show-metadata" class="icon-button" aria-expanded="false" aria-controls="metadata-panel" title="Show or hide native constants, tags, lifetimes and stored metadata">Data</button>
+          <section id="metadata-panel" class="inspector-panel" aria-labelledby="metadata-title" hidden>
+            <h2 id="metadata-title" class="eyebrow panel-title">Data</h2>
+            <div id="metadata-content" hidden>
+              <table id="metadata-analysis" aria-label="Selection metadata"></table>
+              <section id="metadata-releases-section" hidden><h3>Releasable after this node</h3><ul id="metadata-releases"></ul></section>
+              <section id="metadata-last-use-section" hidden><h3 title="Last reads of caller-owned values; these are not released">Last use: inputs / weights</h3><ul id="metadata-last-use"></ul></section>
+              <section id="metadata-unused-section" hidden><h3>Unused outputs</h3><ul id="metadata-unused"></ul></section>
+              <section><h3>Stored node metadata</h3><table id="metadata-node" aria-label="Stored node metadata"></table></section>
+              <section><h3>Connected tensors (<span id="metadata-value-count">0</span>)</h3><ul id="metadata-values"></ul></section>
+              <section><h3>Model metadata</h3><table id="metadata-model" aria-label="Model metadata"></table></section>
+              <section><h3>Graph metadata</h3><table id="metadata-graph" aria-label="Graph metadata"></table></section>
+            </div>
+          </section>
+          <button id="show-symbolic" class="icon-button" aria-expanded="false" aria-controls="symbolic-panel" title="Show or hide symbolic dimension and model checks">Symbolic</button>
           <section id="symbolic-panel" class="inspector-panel" aria-labelledby="symbolic-title" hidden>
             <h2 id="symbolic-title" class="eyebrow panel-title">Symbolic</h2>
             <div class="symbolic-actions">
@@ -135,6 +271,7 @@ export function webviewHtml(
             <p id="verify-status" role="status"></p>
             <p id="dimension-status" role="status"></p>
           </section>
+          <button id="export-model" class="icon-button" title="Convert a model to ONNX with Python" aria-expanded="false" aria-controls="export-panel">Convert</button>
           <section id="export-panel" class="inspector-panel file-panel" aria-labelledby="export-title" hidden>
             <h2 id="export-title" class="eyebrow panel-title">Convert to ONNX</h2>
             <table id="export-timings" aria-label="Download and conversion times" hidden>
@@ -290,46 +427,7 @@ export function webviewHtml(
               <footer><button id="cancel-export" type="button" disabled>Cancel conversion</button><button id="export-submit" class="primary" type="submit">Convert and open</button></footer>
             </form>
           </section>
-          <section id="find-panel" class="inspector-panel" aria-labelledby="find-title">
-            <h2 id="find-title" class="eyebrow panel-title">Find</h2>
-            <form id="find-node" role="search"><label for="node-search">Find node or operator</label><div class="node-search-controls"><input id="node-search" type="search" placeholder="Name or operator" aria-controls="node-search-suggestions" autocomplete="off"><button type="submit" title="Go to the next matching node" aria-label="Go to the next matching node">Go</button></div><span id="node-search-result" role="status"></span><ul id="node-search-suggestions" aria-label="Matching nodes" hidden></ul></form>
-          </section>
-          <section id="operator-panel" class="inspector-panel" aria-labelledby="operator-title">
-            <h2 id="operator-title" class="eyebrow panel-title">INSPECTOR</h2>
-            <div class="inspector-heading"><h2 id="node-title">No model loaded</h2><button id="show-doc" disabled aria-haspopup="dialog">Doc</button></div><p id="node-description">Open an ONNX model to explore its connections.</p><div id="node-constant-status" hidden></div>
-            <button id="open-function" class="icon-button" hidden>Open function</button>
-            <div id="node-details"><dl><dt id="node-name-label">NODE NAME</dt><dd id="node-name">—</dd><dt>OPSET</dt><dd id="node-opset">—</dd><dt>IR VERSION</dt><dd id="node-ir-version">—</dd></dl>
-            <details class="inspector-section" open><summary>Inputs <span id="input-count">0</span></summary><ul id="node-inputs"></ul></details>
-            <details class="inspector-section" open><summary>Outputs <span id="output-count">0</span></summary><ul id="node-outputs"></ul></details>
-            <details id="node-captures" class="inspector-section" open hidden><summary>Captured inputs</summary><ul id="captured-inputs"></ul></details>
-            <section id="node-parameters" hidden>
-              <details class="inspector-section" open><summary>Attributes <span id="attribute-count">0</span></summary><ul id="node-attributes"></ul></details>
-              <details class="inspector-section" open><summary>Initializers <span id="parameter-count">0</span></summary><ul id="node-initializers"></ul></details>
-            </section>
-            <details id="node-constants" class="inspector-section" open hidden><summary>Constants <span id="constant-count">0</span></summary><ul id="constant-nodes"></ul></details>
-            <section id="scope-initializers" hidden>
-              <h3 class="eyebrow">Graph initializers</h3>
-              <details class="inspector-section" open><summary>Initializers <span id="dense-initializer-count">0</span></summary><ul id="scope-dense-initializers"></ul></details>
-              <details class="inspector-section" open><summary>Sparse initializers <span id="sparse-initializer-count">0</span></summary><ul id="scope-sparse-initializers"></ul></details>
-              <details class="inspector-section" open><summary>Encoded initializers <span id="encoded-initializer-count">0</span></summary><ul id="scope-encoded-initializers"></ul></details>
-            </section>
-            <details id="scope-functions" class="inspector-section" open hidden>
-              <summary>Local functions <span id="function-count">0</span></summary><ul id="local-functions"></ul>
-            </details></div>
-          </section>
-          <section id="metadata-panel" class="inspector-panel" aria-labelledby="metadata-title" hidden>
-            <h2 id="metadata-title" class="eyebrow panel-title">Data</h2>
-            <div id="metadata-content" hidden>
-              <table id="metadata-analysis" aria-label="Selection metadata"></table>
-              <section id="metadata-releases-section" hidden><h3>Releasable after this node</h3><ul id="metadata-releases"></ul></section>
-              <section id="metadata-last-use-section" hidden><h3 title="Last reads of caller-owned values; these are not released">Last use: inputs / weights</h3><ul id="metadata-last-use"></ul></section>
-              <section id="metadata-unused-section" hidden><h3>Unused outputs</h3><ul id="metadata-unused"></ul></section>
-              <section><h3>Stored node metadata</h3><table id="metadata-node" aria-label="Stored node metadata"></table></section>
-              <section><h3>Connected tensors (<span id="metadata-value-count">0</span>)</h3><ul id="metadata-values"></ul></section>
-              <section><h3>Model metadata</h3><table id="metadata-model" aria-label="Model metadata"></table></section>
-              <section><h3>Graph metadata</h3><table id="metadata-graph" aria-label="Graph metadata"></table></section>
-            </div>
-          </section>
+          <button id="optimize-model" class="icon-button" disabled title="Show or hide full native model optimization" aria-expanded="false" aria-controls="optimization-panel">Optimize${fusionHourglass}</button>
           <section id="optimization-panel" class="inspector-panel" aria-labelledby="optimization-title" hidden>
             <h2 id="optimization-title" class="eyebrow panel-title">Global optimization${fusionHourglass}</h2>
             <div id="optimization-picker" class="fusion-picker">
@@ -365,6 +463,7 @@ export function webviewHtml(
               <p id="optimization-rewriting-status" role="status"></p>
             </section>
           </section>
+          <button id="fuse-pattern" class="icon-button" disabled title="Show rewriting steps and add native patterns" aria-expanded="false" aria-controls="fusion-panel">Rewritings${fusionHourglass}</button>
           <section id="fusion-panel" class="inspector-panel" aria-labelledby="fusion-title" hidden>
             <h2 id="fusion-title" class="eyebrow panel-title">Rewritings${fusionHourglass}</h2>
             <ol id="rewriting-steps" aria-label="Rewriting steps"></ol>
@@ -445,62 +544,6 @@ export function webviewHtml(
             </details>
             </div>
           </section>
-          <section id="open-panel" class="inspector-panel file-panel" aria-labelledby="open-title" hidden>
-            <h2 id="open-title" class="eyebrow panel-title">Open model</h2>
-            <div id="open-source" class="source-picker" role="group" aria-label="Model source">
-              <button id="open-source-local" type="button" data-source="local" aria-pressed="true">Local file</button>
-              <button id="open-source-huggingface" type="button" data-source="huggingface" aria-pressed="false">Hugging Face</button>
-              <button id="open-source-foundry" type="button" data-source="foundry" aria-pressed="false">Foundry Local</button>
-              <button id="open-source-backend" type="button" data-source="backend" aria-pressed="false">Backend tests</button>
-            </div>
-            <section id="hf-discovery" aria-labelledby="hf-search-title" hidden>
-              <h3 id="hf-search-title">1. Find an ONNX model</h3>
-              <p id="hf-search-help">Choose a task, then enter a model name or author and click Search (or press Enter). Leave the name blank for popular models.</p>
-              <form id="hf-search-form">
-                <label for="hf-task">Task</label>
-                <select id="hf-task" aria-describedby="hf-search-help">${huggingFaceTasks.map(({ value, label }) => `<option value="${value}">${label}</option>`).join("")}</select>
-                <label for="hf-query">Model name or author</label>
-                <div class="hub-search-row"><input id="hf-query" type="search" placeholder="e.g. MiniLM, bert, whisper" autocomplete="off" aria-describedby="hf-search-help"><button class="primary" type="submit">Search</button></div>
-              </form>
-              <h3 id="hf-results-title">Popular ONNX models</h3>
-              <p id="hf-search-status" role="status"></p>
-              <ul id="hf-search-results" class="file-list" aria-label="Hugging Face ONNX repositories"></ul>
-            </section>
-            <section id="foundry-discovery" aria-labelledby="foundry-title" hidden>
-              <h3 id="foundry-title">Foundry Local models</h3>
-              <p>Download directly from Microsoft's public catalog. No Foundry installation, SDK, CLI or Python is required. All package files, including external weights and tokenizer assets, are cached in the download directory configured in Settings.</p>
-              <label for="foundry-device">Model target</label>
-              <select id="foundry-device"><option value="cpu">CPU</option><option value="gpu">GPU</option><option value="npu">NPU</option><option value="">All devices</option></select>
-              <button id="foundry-refresh" type="button">Refresh catalog</button>
-              <p id="foundry-status" role="status"></p>
-              <p>Variants whose catalog memory estimate exceeds local RAM (CPU/NPU) or detected NVIDIA VRAM (CUDA/TensorRT) are hidden. Unknown requirements or GPU capacities remain visible and are marked unverified. Estimates are not guarantees: KV cache and runtime overhead may require additional memory. Hardware compatibility is not checked.</p>
-              <p>Select a variant, then click Download and open (or double-click it). Review its license before downloading. Opening does not run the model.</p>
-            </section>
-            <details id="open-browser" hidden><summary id="open-browser-title">Or enter a repository / URL</summary></details>
-            <form id="open-form">
-              <p id="open-format" role="status">Format is detected automatically when opening; directories are runtime packages.</p>
-              <label id="open-file-label" for="open-file">Model file or package path</label>
-              <input id="open-file" type="text" required autocomplete="off">
-              <select id="open-file-history" aria-label="Recent model paths" disabled><option value="">Choose a recent path...</option></select>
-              <div id="open-path-options" class="path-picker-actions" role="group" aria-label="Model path selection">
-                <button id="open-path-browse" type="button" aria-haspopup="dialog" aria-controls="open-path-dialog">Browse folders...</button>
-                <button id="open-native-picker" type="button">VS Code file picker...</button>
-                <button id="open-native-folder-picker" type="button">VS Code folder picker...</button>
-              </div>
-              <div id="open-package-options" hidden>
-                <button id="inspect-open-package" type="button">Inspect package</button>
-                <label for="open-package-model">Model inside the package</label><select id="open-package-model" disabled><option value="">Use the package default model</option></select>
-                <p id="open-package-status" role="status"></p>
-                <p>Select the model to view; hardware compatibility is not selected automatically. All assets are preserved when saving a package. Provider kernels are still required for execution.</p>
-              </div>
-              <p id="loaded-format" role="status"></p>
-              <label for="open-password">Password (encrypted models only)</label>
-              <input id="open-password" type="password" autocomplete="off">
-              <progress id="open-progress" aria-label="Opening model or package" aria-describedby="open-progress-status" hidden></progress><p id="open-progress-status" role="status" hidden></p>
-              <p id="open-error" role="alert"></p>
-              <footer><button id="cancel-open" type="button">Close</button><button id="open-submit" class="primary" type="submit">Open model</button></footer>
-            </form>
-          </section>
           <dialog id="open-path-dialog" class="file-panel" aria-labelledby="open-path-title" aria-describedby="open-path-help">
             <h2 id="open-path-title">Choose a model path</h2>
             <p id="open-path-help">Enter any accessible directory, including outside the VS Code workspace. Select a model to fill Model path without opening it.</p>
@@ -522,51 +565,6 @@ export function webviewHtml(
             <p id="open-path-selection" role="status"></p>
             <footer><button id="cancel-open-path" type="button">Cancel</button><button id="choose-open-path" class="primary" type="button" disabled>Choose path</button></footer>
           </dialog>
-          <section id="save-options" class="inspector-panel file-panel" aria-labelledby="save-title" hidden>
-            <h2 id="save-title" class="eyebrow panel-title">Save model copy</h2>
-            <form id="save-form">
-              <label for="save-container">What to save</label>
-              <select id="save-container"><option value="model">Model file</option><option value="generic">Generic runtime package (models + weights)</option><option value="genai" disabled>GenAI runtime package (+ configuration + tokenizer)</option><option value="compiled" disabled>Compiled EPContext package (+ provider assets)</option></select>
-              <div id="save-package-layout-options" hidden><label for="save-package-layout">Package container</label><select id="save-package-layout"><option value="archive">ZIP archive (.ortpackage)</option><option value="directory">Directory</option></select></div>
-              <label id="save-file-label" for="save-file">File name or path</label>
-              <div class="save-path-field">
-                <div class="save-path-combobox">
-                  <input id="save-file" type="text" value="model-copy.onnx" required autocomplete="off" aria-describedby="save-path-help">
-                  <select id="save-file-history" aria-label="Recent destination paths" title="Choose a recent destination" disabled hidden><option value="">Choose a recent path...</option></select>
-                  <svg class="save-history-arrow" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 4 6 8 10 4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
-                </div>
-                <button id="save-path-browse" type="button" aria-label="Choose output file">Browse...</button>
-              </div>
-              <p id="save-path-help">Choose the output file, including its name. Browse selects a path; Save copy writes it.</p>
-              <p id="save-package-note" hidden>Choose a new .ortpackage archive or directory. Save preserves all package assets and replaces only the selected model with its current edits. GenAI and compiled packages require an existing package; Save does not generate a tokenizer, GenAI configuration or provider compilation.</p>
-              <fieldset class="save-grid">
-                <legend>Model serialization, weight storage and encryption</legend>
-                <label><input type="radio" name="save-format" value="embedded-plain" checked>ONNX protobuf (.onnx) or pipeline (.pipe-onnx), with embedded weights</label>
-                <label><input type="radio" name="save-format" value="ort" aria-describedby="ort-save-note">ORT FlatBuffer model (.ort), with embedded weights</label>
-                <p id="ort-save-note">Native ORT FlatBuffer for full ONNX Runtime builds, not minimal builds. Single models only; unsupported SDK constructs report an error.</p>
-                <label><input type="radio" name="save-format" value="embedded-encrypted">Encrypted .onnx.enc file, including all weights</label>
-                <label><input type="radio" name="save-format" value="external-plain">Model or pipeline and separate weight files</label>
-                <label class="unavailable"><input type="radio" name="save-format" value="external-encrypted" disabled aria-describedby="external-encryption-note">Separate encrypted weight files (unavailable)</label>
-                <p id="external-encryption-note">Unavailable in onnx-light. ONNX Runtime does not decrypt weight files natively; the application must decrypt them before loading. <a href="https://github.com/xadupre/onnx-light/issues/5533">Track native support</a>.</p>
-                <label><input type="radio" name="save-format" value="reuse-plain">Reuse unchanged external files</label>
-                <p>For reuse, save in the source folder. Embedded weights still need saving.</p>
-              </fieldset>
-              <div id="external-size" hidden>
-                <label for="weight-file-size">Maximum weight file size (MiB)</label>
-                <input id="weight-file-size" type="number" min="1" max="8589934591" step="1" value="5120" required disabled aria-describedby="weight-size-note">
-                <p id="weight-size-note">1 MiB = 1,048,576 bytes. A tensor cannot span files; choose a size large enough for the largest tensor.</p>
-              </div>
-              <div id="save-encryption" hidden>
-                <label for="save-password">Password</label><input id="save-password" type="password" autocomplete="new-password">
-                <label for="save-confirmation">Confirm password</label><input id="save-confirmation" type="password" autocomplete="new-password">
-              </div>
-              <label><input id="save-rewritings" type="checkbox">Include fusion rewritings</label>
-              <label><input id="save-overwrite" type="checkbox">Replace an existing destination copy</label>
-              <progress id="save-progress" aria-label="Saving model or package" aria-describedby="save-progress-status" hidden></progress><p id="save-progress-status" role="status" hidden></p>
-              <p id="save-options-error" role="alert"></p>
-              <footer><button id="cancel-save" type="button">Close</button><button id="save-submit" class="primary" type="submit">Save copy</button></footer>
-            </form>
-          </section>
         </aside>
       </div>
     </section>
@@ -820,7 +818,7 @@ export function webviewHtml(
         <tbody>
           <tr><th scope="row"><kbd>Tab</kbd> / <kbd>Shift + Tab</kbd></th><td>Move focus between controls and graph nodes.</td></tr>
           <tr><th scope="row">Save</th><td>Choose embedded or external weights and plain or encrypted output. Embedded encrypted output protects all weights. External plain output asks for the maximum weight file size; external encrypted output awaits native support.</td></tr>
-          <tr><th scope="row">Op / Data / Find / Fuse</th><td>Show or hide each sidebar panel independently. Visible panels stack vertically.</td></tr>
+          <tr><th scope="row">Right sidebar buttons</th><td>Click a button to unfold its section directly below it. Click the same button again to fold the section.</td></tr>
           <tr><th scope="row"><kbd>Enter</kbd> or <kbd>Space</kbd></th><td>Activate a focused button or subgraph link.</td></tr>
           <tr><th scope="row"><kbd>Left</kbd> / <kbd>Right</kbd> arrow</th><td>Switch tabs when a tab header has focus.</td></tr>
           <tr><th scope="row"><kbd>Home</kbd> / <kbd>End</kbd></th><td>Select the first / last tab when a tab header has focus.</td></tr>

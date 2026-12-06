@@ -1,9 +1,8 @@
 Operator and tensor inspection
 ==============================
 
-The buttons **Op**, **Data**, **Find**, **Symbolic** and **Rewritings** at the top of the right sidebar
-show or hide their panels independently. Visible panels stack vertically,
-with **Find** above **Op**, each in a separate bordered box. **Op** contains
+The right sidebar buttons are stacked vertically. Click a button to unfold its
+section directly below it, and click it again to fold the section. **Op** contains
 operator and tensor details, **Data** contains metadata and lifetime analysis, **Find** searches nodes,
 and **Rewritings** manages fusion patterns. **Op** and **Find** are initially visible.
 The sidebar includes **Open**, **Save** and **Convert** alongside the inspection

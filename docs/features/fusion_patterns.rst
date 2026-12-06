@@ -1,7 +1,7 @@
 Fusion patterns
 ===============
 
-**Rewritings**, at the top of the right sidebar, opens the native onnx-light pattern
+**Rewritings** in the right sidebar opens the native onnx-light pattern
 matcher on the main graph.
 The list keeps patterns whose anchor operator occurs in that graph, plus patterns
 without an anchor restriction. Manual matching does not run model inference.
