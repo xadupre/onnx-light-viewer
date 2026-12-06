@@ -21,9 +21,11 @@ automatically in VS Code's user-directory extension storage and restored on
 reopening, including after closing the application. Passwords and model data are
 not included in these preferences.
 
-.. image:: ../_static/inspection.png
-   :alt: Reshape inspector showing opset, IR version, tensor dimensions and an initializer.
-   :width: 240px
+.. figure:: ../_static/inspection.png
+   :alt: Vertical sidebar with the Reshape inspector expanded between the Op and Data buttons.
+   :width: 300px
+
+   The inspector opens directly below **Op**.
 
 Select a node to see its name, domain-qualified opset, the model's IR version,
 inputs, outputs and typed attributes. Scalar and list values appear below the

@@ -30,7 +30,7 @@ require a trusted workspace and optional Python exporter packages or model
 assets; the viewer does not install those packages. See the
 [feature guide](docs/features.rst) for details and limitations.
 
-<img src="docs/_static/viewer-snapshot.png" width="75%" alt="ONNX Light Viewer showing a graph with symbolic tensor shapes and the Reshape node's parameters">
+<img src="docs/_static/viewer-snapshot.png" width="75%" alt="ONNX Light Viewer showing a graph with symbolic shapes and the Reshape inspector open below Op in the vertical sidebar">
 
 ## Quick start for a dev
 
