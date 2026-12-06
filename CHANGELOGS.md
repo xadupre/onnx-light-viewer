@@ -2,7 +2,7 @@
 
 Notable changes to ONNX Light Viewer, newest first.
 
-0.3.2 (unreleased)
+0.4.0 (unreleased)
 ------------------
 
 - Restore release packaging by aligning VS Code type definitions with the minimum supported version and preventing independent Dependabot updates.
