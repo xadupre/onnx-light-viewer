@@ -86,6 +86,20 @@ test("CI runs unit tests on Linux, Windows and macOS ARM64 without building docu
   assert.match(source, /python -m pip install -r test\/requirements\.txt/);
 });
 
+test("the separately installed CPU wheel has its own matching release source", () => {
+  const requirements = readFileSync(
+    path.resolve(__dirname, "requirements-cpu.txt"),
+    "utf8",
+  );
+  const version = requirements.match(/^onnx-light-cpu==(\S+)$/m);
+  const source = requirements.match(
+    /^--find-links https:\/\/github\.com\/xadupre\/onnx-light-cpu\/releases\/expanded_assets\/(\S+)$/m,
+  );
+  assert.ok(version, "CPU wheel version is missing");
+  assert.ok(source, "CPU wheel release source is missing");
+  assert.equal(source[1], version[1]);
+});
+
 test("C++ formatting has a dedicated job with a pinned clang-format version", () => {
   const source = workflow("tests.yml");
   const formatting = source

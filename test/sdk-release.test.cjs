@@ -61,7 +61,7 @@ test("GitHub release metadata selects the requested asset and requires its SHA25
     [{ tag_name: "0.2.12", assets: [] }, /does not contain sdk\.tar\.gz/],
     [
       { tag_name: "0.2.12", assets: [{ name: "sdk.tar.gz", digest: null }] },
-      /no valid SHA256 digest/,
+      /no valid SHA256\s+digest/,
     ],
   ]) {
     const result = run(release);
