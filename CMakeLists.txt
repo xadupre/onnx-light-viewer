@@ -265,6 +265,9 @@ endif()
 file(MAKE_DIRECTORY "${_output}")
 if(ONNX_LIGHT_VIEWER_USE_LOCAL_SDK)
   configure_file("${onnx_light_cpp_SOURCE_DIR}/LICENSE" "${_output}/onnx-light.LICENSE" COPYONLY)
+elseif(ONNX_LIGHT_VIEWER_SDK_VERSION)
+  onnx_light_viewer_download_license("onnx-light" "${ONNX_LIGHT_VERSION}"
+    "LICENSE" "${_output}/onnx-light.LICENSE")
 else()
   onnx_light_viewer_download_license("onnx-light" "${ONNX_LIGHT_VERSION}"
     "LICENSE" "${_output}/onnx-light.LICENSE")

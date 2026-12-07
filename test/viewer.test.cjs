@@ -324,7 +324,7 @@ test("comparison inside Rewritings renders safe details, paginates steps and dis
     window.dispatchEvent(new window.MessageEvent("message", { data }));
   assert.equal(byId("show-comparison").disabled, true);
   assert.equal(
-    byId("sidebar-controls").contains(byId("show-comparison")),
+    byId("show-comparison").parentElement === byId("graph-panels"),
     false,
   );
   assert.equal(
@@ -6033,19 +6033,16 @@ test("saves without replacing the graph and reports success, cancellation and er
   }
 });
 
-test("shows matching adjacent Open/Save sidebar buttons and an explicit storage/encryption grid", (t) => {
+test("shows matching Open/Save sidebar buttons and an explicit storage/encryption grid", (t) => {
   const { document, window, messages, load } = openViewer(t);
   load(demoGraph);
   const open = document.getElementById("open-model");
   const save = document.getElementById("save-model");
   assert.equal(open.textContent, "Open");
   assert.equal(save.textContent, "Save");
-  assert.equal(open.nextElementSibling, save);
+  assert.equal(open.nextElementSibling.nextElementSibling, save);
   assert.equal(open.className, save.className);
-  assert.equal(
-    open.closest("nav"),
-    document.getElementById("sidebar-controls"),
-  );
+  assert.equal(open.parentElement, document.getElementById("graph-panels"));
   assert.equal(
     open.className,
     document.getElementById("show-operator").className,
@@ -9118,7 +9115,7 @@ test("offers last and all Unfuse actions inside Fuse and preserves repeated undo
   const options = document.getElementById("unfuse-panel");
   const historyList = document.getElementById("unfuse-history");
   assert.equal(undo.textContent, "Rewritings");
-  assert.equal(undo.closest("nav").id, "sidebar-controls");
+  assert.equal(undo.parentElement.id, "graph-panels");
   graph(2);
   assert.equal(undo.disabled, false);
   undo.click();
@@ -9818,32 +9815,21 @@ test("tab keyboard order is preserved without group headings", (t) => {
   }
 });
 
-test("reveals sidebar panels below sticky controls or scrolls past static controls", (t) => {
+test("reveals an expanded sidebar section without scrolling its toggle out of view", (t) => {
   const { document } = openViewer(t);
-  const controls = document.getElementById("sidebar-controls");
   const panel = document.getElementById("metadata-panel");
+  const button = document.getElementById("show-metadata");
   const sidebar = document.getElementById("graph-panels");
-  Object.defineProperty(controls, "offsetHeight", { value: 225 });
+  Object.defineProperty(button, "offsetTop", { value: 360 });
   Object.defineProperty(panel, "offsetTop", { value: 400 });
-  for (const [position, expectedScroll] of [
-    ["sticky", 163],
-    ["static", 388],
-  ]) {
-    controls.style.position = position;
-    document.getElementById("show-metadata").click();
-    assert.equal(panel.hidden, false);
-    assert.equal(sidebar.scrollTop, expectedScroll);
-    document.getElementById("show-metadata").click();
-  }
-  const stylesheet = [...document.styleSheets][0];
-  const responsive = [...stylesheet.cssRules].find(
-    (rule) => rule.conditionText === "(max-width: 760px), (max-height: 600px)",
-  );
-  assert.equal(responsive.cssRules[0].selectorText, "#sidebar-controls");
-  assert.equal(responsive.cssRules[0].style.position, "static");
+  button.click();
+  assert.equal(panel.hidden, false);
+  assert.equal(sidebar.scrollTop, 348);
+  button.click();
+  assert.equal(panel.hidden, true);
 });
 
-test("toggles separated, stacked sidebar panels independently from Op Data Find Fuse controls", (t) => {
+test("toggles inline sidebar sections independently below their buttons", (t) => {
   const { document, window, load } = openViewer(t);
   const style = document.createElement("style");
   style.textContent = readFileSync(
@@ -9852,54 +9838,22 @@ test("toggles separated, stacked sidebar panels independently from Op Data Find 
   );
   document.head.append(style);
   load(demoGraph);
-  const sidebar = document.querySelector("aside");
-  const controls = document.getElementById("sidebar-controls");
-  assert.equal(sidebar.firstElementChild, controls);
-  const allButtons = [...controls.querySelectorAll("button")];
-  assert.deepEqual(
-    allButtons.map((button) => button.textContent.trim()),
-    [
-      "Open",
-      "Save",
-      "Find",
-      "Op",
-      "Data",
-      "Symbolic",
-      "Convert",
-      "Optimize",
-      "Rewritings",
-    ],
-  );
-  assert.match(
-    window.getComputedStyle(allButtons[0].parentElement).gridTemplateColumns,
-    /^repeat\(3,/,
-  );
+  const sidebar = document.getElementById("graph-panels");
   const buttons = [
     "show-find",
     "show-operator",
     "show-metadata",
     "optimize-model",
     "fuse-pattern",
+    "show-symbolic",
+    "export-model",
   ].map((id) => document.getElementById(id));
   const panels = buttons.map((button) =>
     document.getElementById(button.getAttribute("aria-controls")),
   );
   assert.deepEqual(
-    [...sidebar.querySelectorAll(":scope > section")].filter(
-      (panel) =>
-        ![
-          "open-panel",
-          "save-options",
-          "export-panel",
-          "unfuse-panel",
-          "symbolic-panel",
-        ].includes(panel.id),
-    ),
-    panels,
-  );
-  assert.deepEqual(
     panels.map((panel) => panel.hidden),
-    [false, false, true, true, true],
+    [false, false, true, true, true, true, true],
   );
   const panelStyle = [...style.sheet.cssRules].find(
     (rule) => rule.selectorText === ".inspector-panel",
@@ -9929,6 +9883,8 @@ test("toggles separated, stacked sidebar panels independently from Op Data Find 
   assert.equal(titleStyle.background, "var(--text)");
   const verify = () => {
     for (const [index, panel] of panels.entries()) {
+      assert.equal(buttons[index].nextElementSibling, panel);
+      assert.equal(window.getComputedStyle(buttons[index]).width, "100%");
       assert.equal(
         buttons[index].getAttribute("aria-expanded"),
         String(!panel.hidden),
@@ -9957,7 +9913,7 @@ test("toggles separated, stacked sidebar panels independently from Op Data Find 
   buttons[4].click();
   assert.deepEqual(
     panels.map((panel) => panel.hidden),
-    [false, false, false, false, false],
+    [false, false, false, false, false, true, true],
   );
   buttons[0].click();
   buttons[1].click();
@@ -9998,10 +9954,7 @@ test("runs matching explicitly, highlights candidates and fuses only checked mat
     if (busy) assert.equal(window.getComputedStyle(button).cursor, "wait");
   };
   assertBusy(false);
-  assert.equal(
-    button.closest("nav"),
-    document.getElementById("sidebar-controls"),
-  );
+  assert.equal(button.parentElement, document.getElementById("graph-panels"));
   assert.equal(button.textContent, "Rewritings");
   assert.equal(
     button.className,
@@ -14623,6 +14576,54 @@ test("graph names, node/initializer counts and pending rewritings share one head
   assert.equal(
     document.querySelector(".graph-stats").textContent,
     "2 nodes / 1 initializer",
+  );
+});
+
+test("long function paths move from the header into the graph-name dropdown", (t) => {
+  const { document, window, messages, load } = openViewer(t);
+  const breadcrumbs = [
+    { name: "Model", path: [] },
+    ...Array.from({ length: 5 }, (_, index) => ({
+      name: `example::Function${index + 1}`,
+      path: Array.from({ length: index + 1 }, (_, node) => ({
+        node,
+        function: node,
+      })),
+    })),
+  ];
+  const nav = document.getElementById("graph-navigation");
+  load({ ...demoGraph, breadcrumbs: breadcrumbs.slice(0, 4) });
+  assert.deepEqual(
+    [...nav.querySelectorAll("button")].map((button) => button.textContent),
+    breadcrumbs.slice(0, 4).map(({ name }) => name),
+  );
+
+  load({ ...demoGraph, breadcrumbs });
+  const current = nav.querySelector('[aria-current="page"]');
+  assert.equal(nav.children.length, 1);
+  assert.equal(current.textContent, breadcrumbs.at(-1).name);
+  current.dispatchEvent(
+    new window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+  );
+  const parents = [
+    ...document.querySelectorAll(
+      '#graph-switcher [aria-label="Parent graphs"] [role="menuitem"]',
+    ),
+  ];
+  assert.deepEqual(
+    parents.map((button) => [
+      button.textContent,
+      JSON.parse(button.dataset.path),
+    ]),
+    breadcrumbs.slice(0, -1).map(({ name, path }) => [name, path]),
+  );
+  assert.equal(document.activeElement, parents[0]);
+  parents.at(-1).click();
+  assert.equal(document.getElementById("graph-switcher").hidden, true);
+  assert.equal(messages.at(-1).type, "navigate");
+  assert.equal(
+    JSON.stringify(messages.at(-1).path),
+    JSON.stringify(breadcrumbs.at(-2).path),
   );
 });
 

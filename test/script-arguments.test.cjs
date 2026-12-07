@@ -65,7 +65,6 @@ for (const script of ["install.sh", "start.sh"]) {
           /command not found|Required command/,
         );
       }
-
     },
   );
 }

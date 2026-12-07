@@ -105,9 +105,10 @@ for (const initialTab of ["model", "logs"]) {
         "settings-tab",
       ],
     ]);
-    const controls = document.getElementById("sidebar-controls");
+    const controls = document.getElementById("graph-panels");
+    const buttons = [...controls.querySelectorAll(":scope > button")];
     assert.deepEqual(
-      [...controls.children].map((button) => button.id),
+      buttons.map((button) => button.id),
       [
         "open-model",
         "save-model",
@@ -120,6 +121,12 @@ for (const initialTab of ["model", "logs"]) {
         "fuse-pattern",
       ],
     );
+    for (const button of buttons) {
+      const panel = button.nextElementSibling;
+      assert.equal(panel.tagName, "SECTION");
+      assert.equal(panel.id, button.getAttribute("aria-controls"));
+      assert.equal(button.getAttribute("aria-expanded"), String(!panel.hidden));
+    }
     assert.equal(controls.querySelector(".feature-group-title"), null);
     assert.equal(
       document.getElementById("model-tab").previousElementSibling.id,

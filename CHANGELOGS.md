@@ -2,7 +2,7 @@
 
 Notable changes to ONNX Light Viewer, newest first.
 
-0.3.2 (unreleased)
+0.4.0 (unreleased)
 ------------------
 
 - Use the prebuilt onnx-light 0.2.12 and onnx-light-cpu 0.2.12 C++ releases by default; neither SDK is compiled.

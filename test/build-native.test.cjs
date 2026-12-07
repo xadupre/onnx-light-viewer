@@ -130,6 +130,71 @@ test("native builds reconfigure when switching between local and release SDKs", 
   }
 });
 
+test("native builds replace outputs when the selected SDK version changes", (t) => {
+  const project = createProject(t);
+  writeFileSync(
+    path.join(project, "CMakeLists.txt"),
+    [
+      "cmake_minimum_required(VERSION 3.24)",
+      "project(selection LANGUAGES NONE)",
+      'option(ONNX_LIGHT_VIEWER_USE_LOCAL_SDK "Use local SDKs" OFF)',
+      'set(ONNX_LIGHT_VIEWER_SDK_VERSION "OFF" CACHE STRING "Release version")',
+      'if(ONNX_LIGHT_VIEWER_SDK_VERSION STREQUAL "9.9.9")',
+      '  message(FATAL_ERROR "Release does not exist")',
+      "endif()",
+      'file(WRITE "${CMAKE_BINARY_DIR}/selected.txt" "${ONNX_LIGHT_VIEWER_USE_LOCAL_SDK}:${ONNX_LIGHT_VIEWER_SDK_VERSION}")',
+      'add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/artifact.txt"',
+      '  COMMAND "${CMAKE_COMMAND}" -E copy "${CMAKE_BINARY_DIR}/selected.txt" "${CMAKE_BINARY_DIR}/artifact.txt")',
+      'add_custom_target(selection ALL DEPENDS "${CMAKE_BINARY_DIR}/artifact.txt")',
+      "",
+    ].join("\n"),
+  );
+  const artifact = path.join(project, "build/native/artifact.txt");
+  for (const [local, version, expected] of [
+    ["0", "", "OFF:OFF"],
+    ["0", "0.2.11", "OFF:0.2.11"],
+    ["0", "0.2.12", "OFF:0.2.12"],
+    ["0", "", "OFF:OFF"],
+    ["1", "", "ON:OFF"],
+    ["0", "0.2.11", "OFF:0.2.11"],
+  ]) {
+    const result = runBuild(project, {
+      ONNX_LIGHT_VIEWER_USE_LOCAL_SDK: local,
+      ONNX_LIGHT_VIEWER_SDK_VERSION: version,
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.equal(readFileSync(artifact, "utf8"), expected);
+  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const result = runBuild(project, {
+      ONNX_LIGHT_VIEWER_SDK_VERSION: "9.9.9",
+    });
+    assert.ifError(result.error);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stdout + result.stderr, /Release does not exist/);
+  }
+});
+
+test("native builds reject a release version combined with local SDKs", (t) => {
+  const result = runBuild(createProject(t), {
+    ONNX_LIGHT_VIEWER_USE_LOCAL_SDK: "1",
+    ONNX_LIGHT_VIEWER_SDK_VERSION: "0.2.11",
+  });
+  assert.ifError(result.error);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /cannot be combined with local SDKs/);
+});
+
+test("native builds reject an invalid release version before configuring", (t) => {
+  const result = runBuild(createProject(t), {
+    ONNX_LIGHT_VIEWER_SDK_VERSION: "../0.2.11",
+  });
+  assert.ifError(result.error);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Invalid GitHub release version/);
+});
+
 test("native builds recover after a failed CMake generation", (t) => {
   const project = createProject(t);
   writeFileSync(

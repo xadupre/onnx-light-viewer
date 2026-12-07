@@ -2685,9 +2685,11 @@ function render(graph, metadata) {
   const navigation = graph.pipelineStages?.length
     ? [breadcrumbs[0], ...graph.pipelineStages, ...breadcrumbs.slice(2)]
     : breadcrumbs;
+  const inlineNavigation =
+    navigation.length > 4 ? breadcrumbs.slice(-1) : navigation;
   byId("graph-navigation").hidden = false;
   byId("graph-navigation").replaceChildren(
-    ...navigation.map((crumb) => {
+    ...inlineNavigation.map((crumb) => {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "icon-button";
