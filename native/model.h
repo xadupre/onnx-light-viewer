@@ -61,7 +61,7 @@ struct StoredModel {
     };
     struct Impact {
       std::vector<Node> before, after;
-      std::vector<std::string> graph_path;
+      std::vector<std::string> graph_path, added_initializer_names;
       size_t removed_initializers = 0, added_initializers = 0;
     };
     std::string pattern;

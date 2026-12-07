@@ -201,9 +201,12 @@ Optimize stays open so you can select patterns and optimize again.
 Applied patterns are listed in the optimization results and in **Unfuse**;
 the count describes the nodes impacted **before that operation**, not its current
 surviving descendants. Initializer removals and additions are reported separately.
-Expand **Before / after this operation** to inspect the recorded operators,
-inputs and outputs, even if those operators have since disappeared. Scoped edits
-retain their original scope and node positions.
+Expand **Before / after this operation** for a compact list of operators and
+separately labeled initializer changes. Expand an operator to see its inputs and
+outputs. Choose **Compare graphs** to see the recorded operators and their
+connections side by side, with named added initializers marked separately.
+Positions are zero-based within the scope before or after that step, not in the
+current model. The preview shows only the recorded changes, not the entire graph.
 Click the pattern button to highlight only surviving result nodes. Folding a node
 entirely into an initializer leaves no operator to select, but its impact remains
 inspectable. Later fusions do not change the recorded before/after details.

@@ -1,9 +1,124 @@
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
+const { once } = require("node:events");
 const { test } = require("node:test");
 const { JSDOM } = require("jsdom");
 const { huggingFaceTasks } = require("../dist/huggingFaceTasks");
 const { webviewHtml } = require("../dist/webview");
+
+test("compares recorded rewrite graphs, positions, and initializer changes", async (t) => {
+  const dom = new JSDOM(
+    webviewHtml((name) => name, "test-source", "test-nonce"),
+    { runScripts: "outside-only" },
+  );
+  t.after(() => dom.window.close());
+  dom.window.structuredClone = structuredClone;
+  const { document } = dom.window;
+  for (const name of [
+    "vendor/dagre.min.js",
+    "graph-layout.js",
+    "rewriting-impact.js",
+  ]) {
+    dom.window.eval(readFileSync(require.resolve(`../media/${name}`), "utf8"));
+  }
+  const byId = (id) => document.getElementById(id);
+  const dialog = byId("rewriting-impact-dialog");
+  dialog.showModal = () => (dialog.open = true);
+  dialog.close = () => (dialog.open = false);
+  const { appendImpactDetails } = dom.window.createRewritingImpact(byId);
+  const node = (index, opType, inputs, outputs) => ({
+    index,
+    opType,
+    name: "<test>",
+    inputs,
+    outputs,
+  });
+  const details = appendImpactDetails(byId("rewriting-steps"), {
+    pattern: "Example",
+    impact: {
+      before: [
+        node(0, "Add", ["x", "", "bound"], ["a", ""]),
+        node(1, "Relu", ["a"], ["y"]),
+      ],
+      after: [node(0, "Mul", ["x", "scale"], ["y"])],
+      scope: ["branch"],
+      removedInitializers: 1,
+      addedInitializers: 1,
+      addedInitializerNames: ["scale"],
+    },
+  });
+  assert.equal(details.childElementCount, 1);
+  const toggled = once(details, "toggle");
+  details.open = true;
+  await toggled;
+  assert.deepEqual(
+    [...details.querySelectorAll("li summary")].map((el) => el.textContent),
+    ["Add (#0)", "Relu (#1)", "Mul (#0)"],
+  );
+  assert.match(details.textContent, /Added initializers: scale/);
+  assert.match(details.querySelector("pre").textContent, /Name: <test>/);
+  assert.equal(details.querySelector("test"), null);
+  assert.equal(dialog.querySelector("svg"), null);
+  details.querySelector("button").click();
+  assert.equal(dialog.open, true);
+  assert.match(byId("rewriting-impact-context").textContent, /Scope: branch/);
+  const before = dialog.querySelector('[aria-label="Before graph"]');
+  const after = dialog.querySelector('[aria-label="After graph"]');
+  assert.equal(before.querySelectorAll(".rewriting-operator").length, 2);
+  assert.equal(after.querySelectorAll(".rewriting-operator").length, 1);
+  const beforeDescription = before.querySelector("desc");
+  assert.equal(before.getAttribute("aria-describedby"), beforeDescription.id);
+  assert.match(beforeDescription.textContent, /Add \(#0\)/);
+  assert.match(
+    beforeDescription.textContent,
+    /Inputs: 0: x, 1: \(omitted\), 2: bound/,
+  );
+  assert.match(beforeDescription.textContent, /Outputs: 0: a, 1: \(omitted\)/);
+  assert.match(
+    beforeDescription.textContent,
+    /Tensor "a" connects Add \(#0\) to Relu \(#1\) at input 0/,
+  );
+  const afterDescription = after.querySelector("desc");
+  assert.match(
+    afterDescription.textContent,
+    /Tensor "scale" connects scale \(Added initializer\) to Mul \(#0\) at input 1/,
+  );
+  assert.match(
+    after.querySelector(".rewriting-initializer").textContent,
+    /scale.*Added initializer/s,
+  );
+  assert.equal(before.querySelector("polyline title").textContent, "a");
+  assert.equal(after.querySelector("polyline title").textContent, "scale");
+  byId("close-rewriting-impact").click();
+  assert.equal(dialog.open, false);
+
+  const folded = appendImpactDetails(
+    byId("rewriting-steps"),
+    {
+      pattern: "ConstantFolding",
+      impact: {
+        before: [node(1, "Add", ["x"], ["y"])],
+        after: [],
+        scope: [],
+        removedInitializers: 0,
+        addedInitializers: 1,
+        addedInitializerNames: ["y"],
+      },
+    },
+    true,
+  );
+  folded.querySelector("button").click();
+  assert.match(byId("rewriting-impact-title").textContent, /ConstantFolding/);
+  assert.equal(
+    dialog.querySelector('[aria-label="After graph"] .rewriting-operator'),
+    null,
+  );
+  assert.match(
+    dialog.querySelector('[aria-label="After graph"] .rewriting-initializer')
+      .textContent,
+    /y.*Added initializer/s,
+  );
+});
 
 test("rewritings separates sections and steps without affecting other panels", (t) => {
   const dom = new JSDOM(

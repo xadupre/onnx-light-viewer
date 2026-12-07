@@ -397,6 +397,7 @@ Napi::Object FusionImpactValue(Napi::Env env, const StoredModel::FusionMatch::Im
   result.Set("scope", strings(impact.graph_path));
   result.Set("removedInitializers", Napi::Number::New(env, impact.removed_initializers));
   result.Set("addedInitializers", Napi::Number::New(env, impact.added_initializers));
+  result.Set("addedInitializerNames", strings(impact.added_initializer_names));
   return result;
 }
 

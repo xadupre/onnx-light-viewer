@@ -7959,11 +7959,12 @@ test("keeps deleted impacted nodes inspectable when no result nodes survive", as
   details.open = true;
   await toggled;
   assert.match(
-    details.querySelector("pre").textContent,
-    /#2 constant_sum: Add/,
+    details.querySelector("ul li details summary").textContent,
+    /Add \(#2\)/,
   );
+  assert.match(details.querySelector("pre").textContent, /Name: constant_sum/);
   assert.match(details.querySelector("pre").textContent, /a, b/);
-  assert.match(details.querySelectorAll("pre")[1].textContent, /No nodes/);
+  assert.match(details.textContent, /AfterNo operators/);
 });
 
 test("shows optimizer impact on applied and pending rewriting steps", async (t) => {
@@ -8030,11 +8031,9 @@ test("shows optimizer impact on applied and pending rewriting steps", async (t) 
   );
   cleanupLabel.click();
   assert.equal(document.querySelectorAll(".graph-node.selected").length, 0);
-  assert.deepEqual(
-    [...cleanupLabel.parentElement.querySelectorAll(".fusion-impact pre")].map(
-      (element) => element.textContent,
-    ),
-    ["No nodes.", "No nodes."],
+  assert.match(
+    cleanupLabel.parentElement.querySelector(".fusion-impact").textContent,
+    /Removed initializers: 2.*BeforeNo operators.*AfterNo operators/,
   );
   assert.equal(
     document.getElementById("show-optimization-report").disabled,

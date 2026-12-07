@@ -1840,6 +1840,44 @@ button:disabled {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.fusion-impact {
+  overflow-wrap: anywhere;
+}
+#rewriting-impact-graphs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.rewriting-graph-viewport {
+  max-height: 58vh;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.rewriting-graph-viewport svg {
+  display: block;
+  margin: auto;
+}
+.rewriting-graph-viewport rect {
+  fill: var(--panel);
+  stroke: var(--mint);
+}
+.rewriting-initializer rect {
+  stroke: currentColor;
+  stroke-dasharray: 4 3;
+}
+.rewriting-graph-viewport polyline {
+  stroke: currentColor;
+  fill: none;
+}
+.rewriting-graph-viewport text {
+  fill: currentColor;
+  font-size: 12px;
+  text-anchor: middle;
+}
+.rewriting-graph-viewport .operator-label {
+  font-size: 16px;
+}
 .fusion-stage {
   margin-top: 8px;
 }
@@ -1880,6 +1918,7 @@ button:disabled {
 #operator-doc,
 #attribute-value-dialog,
 #optimization-report,
+#rewriting-impact-dialog,
 #selection-pattern-dialog {
   width: min(900px, 95vw);
   max-height: 90vh;
@@ -1892,6 +1931,7 @@ button:disabled {
 #operator-doc::backdrop,
 #attribute-value-dialog::backdrop,
 #optimization-report::backdrop,
+#rewriting-impact-dialog::backdrop,
 #selection-pattern-dialog::backdrop {
   background: #0009;
 }
@@ -1899,6 +1939,10 @@ button:disabled {
   width: min(1400px, 95vw);
   max-width: 95vw;
   font-size: 14px;
+}
+#rewriting-impact-dialog {
+  width: min(1200px, 90vw);
+  overflow-wrap: anywhere;
 }
 #optimization-report > header {
   position: sticky;

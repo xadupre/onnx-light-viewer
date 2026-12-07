@@ -222,6 +222,7 @@ export interface FusionMatch {
 }
 
 export interface FusionImpactNode {
+  /** Zero-based position on this side of the recorded edit, not in the live graph. */
   index?: number;
   name: string;
   opType: string;
@@ -268,6 +269,7 @@ export interface FusionOperation {
       scope: string[];
       removedInitializers: number;
       addedInitializers: number;
+      addedInitializerNames?: string[];
     };
   }[];
   stage?: PipelineRole;
