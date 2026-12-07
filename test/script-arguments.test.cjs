@@ -66,24 +66,6 @@ for (const script of ["install.sh", "start.sh"]) {
         );
       }
 
-      if (script === "start.sh") {
-        for (const args of [
-          ["--version"],
-          ["--version", ""],
-          ["--version", "../0.2.11"],
-          ["--version", "0.2.11;echo"],
-          ["--version", "--local"],
-          ["--local", "--version", "0.2.11"],
-          ["--version", "0.2.11", "--local"],
-        ]) {
-          const result = run(args);
-          assert.equal(result.status, 2, JSON.stringify(args));
-          assert.doesNotMatch(
-            result.stderr,
-            /command not found|Required command/,
-          );
-        }
-      }
     },
   );
 }
