@@ -8028,7 +8028,7 @@ test("shows optimizer impact on applied and pending rewriting steps", async (t) 
   );
   cleanupLabel.click();
   assert.equal(document.querySelectorAll(".graph-node.selected").length, 0);
-  assert.deepEqual(
+  assert.match(
     cleanupLabel.parentElement.querySelector(".fusion-impact").textContent,
     /Removed initializers: 2.*BeforeNo operators.*AfterNo operators/,
   );
