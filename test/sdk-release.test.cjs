@@ -23,7 +23,7 @@ test("GitHub release metadata selects the requested asset and requires its SHA25
     [
       'include("$ENV{SDK_RELEASE_HELPER}")',
       'file(READ "$ENV{SDK_RELEASE_METADATA}" metadata)',
-      'onnx_light_viewer_release_asset_sha256("onnx-light" "0.2.11" "sdk.tar.gz" "${metadata}" sha256)',
+      'onnx_light_viewer_release_asset_sha256("onnx-light" "0.2.12" "sdk.tar.gz" "${metadata}" sha256)',
       'file(WRITE "$ENV{SDK_RELEASE_RESULT}" "${sha256}")',
       "",
     ].join("\n"),
@@ -46,7 +46,7 @@ test("GitHub release metadata selects the requested asset and requires its SHA25
   };
   const digest = "a".repeat(64);
   const valid = run({
-    tag_name: "0.2.11",
+    tag_name: "0.2.12",
     assets: [
       { name: "other.tar.gz", digest: `sha256:${"b".repeat(64)}` },
       { name: "sdk.tar.gz", digest: `sha256:${digest}` },
@@ -57,11 +57,11 @@ test("GitHub release metadata selects the requested asset and requires its SHA25
   assert.equal(readFileSync(resultFile, "utf8"), digest);
 
   for (const [release, error] of [
-    [{ tag_name: "0.2.10", assets: [] }, /Invalid GitHub release metadata/],
-    [{ tag_name: "0.2.11", assets: [] }, /does not contain sdk\.tar\.gz/],
+    [{ tag_name: "0.2.11", assets: [] }, /Invalid GitHub release metadata/],
+    [{ tag_name: "0.2.12", assets: [] }, /does not contain sdk\.tar\.gz/],
     [
-      { tag_name: "0.2.11", assets: [{ name: "sdk.tar.gz", digest: null }] },
-      /no valid SHA256 digest/,
+      { tag_name: "0.2.12", assets: [{ name: "sdk.tar.gz", digest: null }] },
+      /no valid SHA256\s+digest/,
     ],
   ]) {
     const result = run(release);

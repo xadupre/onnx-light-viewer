@@ -66,89 +66,6 @@ test("VS Code types stay pinned to the minimum supported engine", () => {
   assert.equal(lock.packages["node_modules/@types/vscode"].version, version);
 });
 
-test("native builds use onnx-light 0.2.8 with pinned checksums", () => {
-  const cmake = readFileSync(
-    path.resolve(__dirname, "..", "CMakeLists.txt"),
-    "utf8",
-  );
-  const version = cmake.match(/set\(ONNX_LIGHT_VERSION "([^"]+)"\)/)[1];
-  assert.equal(version, "0.2.8");
-  assert.equal([...cmake.matchAll(/set\(_sha256 "[a-f0-9]{64}"\)/g)].length, 5);
-  for (const [asset, sha256] of [
-    [
-      "onnx-light-cpp-linux-x86_64.tar.gz",
-      "4acb2069fe2fb0ad9f3a5569807d3d1c500fb2dbc9cd39fc97b1157e923f1d29",
-    ],
-    [
-      "onnx-light-cpp-linux-aarch64.tar.gz",
-      "b2d2a75223e2b7b36e128d40921f39fcd1307123af86a8c19b5c6ef72f40c088",
-    ],
-    [
-      "onnx-light-cpp-macos-universal2.tar.gz",
-      "454e6f4dc524302f37b16d2dd7a9b529f9a4da8918751ec0e41aaf96cd2763d3",
-    ],
-    [
-      "onnx-light-cpp-windows-AMD64.zip",
-      "22283ea014ba0429b5e57b728ac19c9a099edc355827cf8608f2f38fb3b36373",
-    ],
-    [
-      "onnx-light-cpp-windows-ARM64.zip",
-      "bdec9d9b152f461f125971f70277c5bd093e67eb75b1e7c4c5acb406f9e226c8",
-    ],
-  ]) {
-    assert.ok(
-      cmake.includes(`set(_asset "${asset}")\n  set(_sha256 "${sha256}")`),
-    );
-  }
-  assert.match(cmake, /URL_HASH "SHA256=\$\{_sha256\}"/);
-  assert.match(cmake, /set\(ONNX_LIGHT_CPU_VERSION "0\.2\.8"\)/);
-  assert.match(
-    cmake,
-    /https:\/\/github\.com\/xadupre\/onnx-light-cpu\/archive\/refs\/tags\/\$\{ONNX_LIGHT_CPU_VERSION\}\.tar\.gz/,
-  );
-  assert.match(
-    cmake,
-    /URL_HASH "SHA256=7d30542c1fa829397f1fd6125700223f14c987b792a2337f94a414528e91b93c"/,
-  );
-  assert.match(
-    cmake,
-    /target_link_libraries\(onnx_light_viewer PRIVATE[\s\S]*?\n  lib_onnx_light_cpu_kernels/,
-  );
-});
-
-test("Python tooling pins both SDKs to 0.2.8 and selects full Linux SDK wheels", () => {
-  const coverage = workflow("coverage.yml");
-  assert.match(coverage, /-r test\/requirements\.txt/);
-  assert.doesNotMatch(
-    coverage,
-    /https:\/\/github\.com\/xadupre\/onnx-light\/releases\/download\//,
-  );
-  const requirements = readFileSync(
-    path.resolve(__dirname, "requirements.txt"),
-    "utf8",
-  );
-  assert.match(requirements, /^onnx-light==0\.2\.8$/m);
-  for (const [python, abi] of [
-    ["3.12", "cp312"],
-    ["3.13", "cp313"],
-    ["3.14", "cp314"],
-  ])
-    assert.ok(
-      requirements.includes(
-        `onnx-light @ https://github.com/xadupre/onnx-light/releases/download/0.2.8/onnx_light-0.2.8-${abi}-${abi}-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl ; sys_platform == "linux" and platform_machine == "x86_64" and python_version == "${python}"`,
-      ),
-    );
-  assert.match(
-    requirements,
-    /^--find-links https:\/\/github\.com\/xadupre\/onnx-light\/releases\/expanded_assets\/0\.2\.8$/m,
-  );
-  assert.match(
-    requirements,
-    /^--find-links https:\/\/github\.com\/xadupre\/onnx-light-cpu\/releases\/expanded_assets\/0\.2\.8$/m,
-  );
-  assert.match(requirements, /^onnx-light-cpu==0\.2\.8$/m);
-});
-
 test("nightly coverage retains the three reports as a workflow artifact", () => {
   const source = workflow("coverage.yml");
   assert.match(source, /uses: actions\/upload-artifact@/);
@@ -167,6 +84,20 @@ test("CI runs unit tests on Linux, Windows and macOS ARM64 without building docu
   assert.doesNotMatch(source, /sphinx/);
   assert.match(source, /uses: actions\/setup-python@/);
   assert.match(source, /python -m pip install -r test\/requirements\.txt/);
+});
+
+test("the separately installed CPU wheel has its own matching release source", () => {
+  const requirements = readFileSync(
+    path.resolve(__dirname, "requirements-cpu.txt"),
+    "utf8",
+  );
+  const version = requirements.match(/^onnx-light-cpu==(\S+)$/m);
+  const source = requirements.match(
+    /^--find-links https:\/\/github\.com\/xadupre\/onnx-light-cpu\/releases\/expanded_assets\/(\S+)$/m,
+  );
+  assert.ok(version, "CPU wheel version is missing");
+  assert.ok(source, "CPU wheel release source is missing");
+  assert.equal(source[1], version[1]);
 });
 
 test("C++ formatting has a dedicated job with a pinned clang-format version", () => {

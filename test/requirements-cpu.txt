@@ -1,0 +1,3 @@
+# The 0.2.12 wheel metadata incorrectly pins onnx-light to 0.2.11.
+--find-links https://github.com/xadupre/onnx-light-cpu/releases/expanded_assets/0.2.12
+onnx-light-cpu==0.2.12

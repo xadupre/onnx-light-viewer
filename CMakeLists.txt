@@ -14,13 +14,17 @@ set(ONNX_LIGHT_VIEWER_SDK_VERSION "OFF" CACHE STRING
 if(ONNX_LIGHT_VIEWER_USE_LOCAL_SDK AND ONNX_LIGHT_VIEWER_SDK_VERSION)
   message(FATAL_ERROR "A GitHub SDK version cannot be combined with local SDKs.")
 endif()
-set(ONNX_LIGHT_VERSION "0.2.8")
+set(_sdk_release "")
 if(ONNX_LIGHT_VIEWER_SDK_VERSION)
   if(NOT ONNX_LIGHT_VIEWER_SDK_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+(\\.[0-9]+)*([-+][0-9A-Za-z._-]+)?$")
     message(FATAL_ERROR "Invalid GitHub release version: ${ONNX_LIGHT_VIEWER_SDK_VERSION}")
   endif()
-  set(ONNX_LIGHT_VERSION "${ONNX_LIGHT_VIEWER_SDK_VERSION}")
+  set(_sdk_release "${ONNX_LIGHT_VIEWER_SDK_VERSION}")
+elseif(NOT ONNX_LIGHT_VIEWER_USE_LOCAL_SDK)
+  # Pinned prebuilt GitHub C++ releases of both SDKs.
+  set(_sdk_release "0.2.12")
 endif()
+set(ONNX_LIGHT_VERSION "${_sdk_release}")
 if(ONNX_LIGHT_VIEWER_USE_LOCAL_SDK)
   foreach(_sdk onnx-light onnx-light-cpu)
     if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../${_sdk}/CMakeLists.txt")
@@ -34,24 +38,19 @@ if(ONNX_LIGHT_VIEWER_USE_LOCAL_SDK)
   endif()
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
   set(_asset "onnx-light-cpp-linux-x86_64.tar.gz")
-  set(_sha256 "4acb2069fe2fb0ad9f3a5569807d3d1c500fb2dbc9cd39fc97b1157e923f1d29")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
   set(_asset "onnx-light-cpp-linux-aarch64.tar.gz")
-  set(_sha256 "b2d2a75223e2b7b36e128d40921f39fcd1307123af86a8c19b5c6ef72f40c088")
 elseif(APPLE)
   set(_asset "onnx-light-cpp-macos-universal2.tar.gz")
-  set(_sha256 "454e6f4dc524302f37b16d2dd7a9b529f9a4da8918751ec0e41aaf96cd2763d3")
 elseif(WIN32 AND NODE_ARCH STREQUAL "x64")
   set(_asset "onnx-light-cpp-windows-AMD64.zip")
-  set(_sha256 "22283ea014ba0429b5e57b728ac19c9a099edc355827cf8608f2f38fb3b36373")
 elseif(WIN32 AND NODE_ARCH STREQUAL "arm64")
   set(_asset "onnx-light-cpp-windows-ARM64.zip")
-  set(_sha256 "bdec9d9b152f461f125971f70277c5bd093e67eb75b1e7c4c5acb406f9e226c8")
 else()
   message(FATAL_ERROR "No published onnx-light C++ release for ${CMAKE_SYSTEM_NAME}/${CMAKE_SYSTEM_PROCESSOR}/${NODE_ARCH}.")
 endif()
 
-if(ONNX_LIGHT_VIEWER_SDK_VERSION)
+if(_sdk_release)
   include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/onnx-light-release.cmake")
   string(REPLACE "onnx-light-cpp-" "onnx-light-cpu-cpp-" _cpu_asset "${_asset}")
   onnx_light_viewer_release_sha256("onnx-light" "${ONNX_LIGHT_VERSION}" "${_asset}" _sha256)
@@ -81,10 +80,7 @@ if(ONNX_LIGHT_VIEWER_USE_LOCAL_SDK)
   set(ONNX_LIGHT_VERSION "${onnx_light_VERSION}")
 endif()
 
-set(ONNX_LIGHT_CPU_VERSION "0.2.8")
-if(ONNX_LIGHT_VIEWER_SDK_VERSION)
-  set(ONNX_LIGHT_CPU_VERSION "${ONNX_LIGHT_VIEWER_SDK_VERSION}")
-endif()
+set(ONNX_LIGHT_CPU_VERSION "${_sdk_release}")
 if(ONNX_LIGHT_VIEWER_USE_LOCAL_SDK)
   set(ONNX_LIGHT_VIEWER_LOCAL_CPU_BUILD_DIR "${onnx_light_cpu_SOURCE_DIR}/build/temp" CACHE PATH
     "Build directory of the local onnx-light-cpu checkout")
@@ -108,7 +104,7 @@ if(ONNX_LIGHT_VIEWER_USE_LOCAL_SDK)
     INTERFACE_INCLUDE_DIRECTORIES "${onnx_light_cpu_SOURCE_DIR}"
     INTERFACE_LINK_LIBRARIES
       "ml_cpu_compute;onnx_light::lib_onnx_core;onnx_light::lib_onnx_kernels;onnx_light::lib_onnx_shape")
-elseif(ONNX_LIGHT_VIEWER_SDK_VERSION)
+else()
   FetchContent_Declare(
     onnx_light_cpu
     URL "https://github.com/xadupre/onnx-light-cpu/releases/download/${ONNX_LIGHT_CPU_VERSION}/${_cpu_asset}"
@@ -129,20 +125,6 @@ elseif(ONNX_LIGHT_VIEWER_SDK_VERSION)
       "onnx_light_cpu::lib_onnx_light_cpu_kernels. A release containing the CPU integration is required.")
   endif()
   add_library(lib_onnx_light_cpu_kernels ALIAS onnx_light_cpu::lib_onnx_light_cpu_kernels)
-else()
-  set(ONNX_LIGHT_CPU_BUILD_PYTHON OFF CACHE BOOL "" FORCE)
-  set(ONNX_LIGHT_CPU_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-  set(ONNX_LIGHT_CPU_BUILD_BENCHMARKS OFF CACHE BOOL "" FORCE)
-  set(ONNX_LIGHT_CPU_INSTALL OFF CACHE BOOL "" FORCE)
-  set(ONNX_LIGHT_CPU_WITH_ONNX_LIGHT ON CACHE BOOL "" FORCE)
-  FetchContent_Declare(
-    onnx_light_cpu
-    URL "https://github.com/xadupre/onnx-light-cpu/archive/refs/tags/${ONNX_LIGHT_CPU_VERSION}.tar.gz"
-    URL_HASH "SHA256=7d30542c1fa829397f1fd6125700223f14c987b792a2337f94a414528e91b93c"
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-  )
-  FetchContent_MakeAvailable(onnx_light_cpu)
-  set_target_properties(lib_onnx_light_cpu_backend_test PROPERTIES EXCLUDE_FROM_ALL TRUE)
 endif()
 
 add_library(onnx_light_viewer SHARED
@@ -189,7 +171,7 @@ set_target_properties(onnx_light_viewer PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY_RELEASE "${_output}"
 )
 # Remove only SDK libraries staged by the previous SDK selection.
-set(_sdk_selection "${ONNX_LIGHT_VIEWER_USE_LOCAL_SDK}:${ONNX_LIGHT_VIEWER_SDK_VERSION}")
+set(_sdk_selection "${ONNX_LIGHT_VIEWER_USE_LOCAL_SDK}:${_sdk_release}")
 file(GLOB _sdk_manifests "${CMAKE_CURRENT_BINARY_DIR}/local-sdk-runtime-*.txt")
 if(NOT "${ONNX_LIGHT_VIEWER_STAGED_SDK_SELECTION}" STREQUAL "${_sdk_selection}")
   foreach(_manifest IN LISTS _sdk_manifests)
@@ -202,50 +184,48 @@ if(NOT "${ONNX_LIGHT_VIEWER_STAGED_SDK_SELECTION}" STREQUAL "${_sdk_selection}")
   endforeach()
 endif()
 set(ONNX_LIGHT_VIEWER_STAGED_SDK_SELECTION "${_sdk_selection}" CACHE INTERNAL "Staged SDK selection" FORCE)
-if(ONNX_LIGHT_VIEWER_USE_LOCAL_SDK OR ONNX_LIGHT_VIEWER_SDK_VERSION)
-  if(APPLE)
-    set_property(TARGET onnx_light_viewer PROPERTY INSTALL_RPATH "@loader_path")
-  elseif(UNIX)
-    set_property(TARGET onnx_light_viewer PROPERTY INSTALL_RPATH "$ORIGIN")
+if(APPLE)
+  set_property(TARGET onnx_light_viewer PROPERTY INSTALL_RPATH "@loader_path")
+elseif(UNIX)
+  set_property(TARGET onnx_light_viewer PROPERTY INSTALL_RPATH "$ORIGIN")
+endif()
+set_property(TARGET onnx_light_viewer PROPERTY BUILD_WITH_INSTALL_RPATH TRUE)
+foreach(_runtime IN ITEMS
+    onnx_light::lib_onnx_core onnx_light::lib_onnx_manipulations
+    onnx_light::lib_onnx_lib onnx_light::lib_onnx_op
+    onnx_light::lib_onnx_shape onnx_light::lib_onnx_patterns
+    onnx_light::lib_onnx_kernels onnx_light::lib_onnx_backend_test
+    onnx_proto::lib_onnx_proto onnx_threads::lib_onnx_threads)
+  get_target_property(_runtime_type ${_runtime} TYPE)
+  if(_runtime_type STREQUAL "SHARED_LIBRARY")
+    list(APPEND _sdk_runtime "$<TARGET_FILE:${_runtime}>")
   endif()
-  set_property(TARGET onnx_light_viewer PROPERTY BUILD_WITH_INSTALL_RPATH TRUE)
-  foreach(_runtime IN ITEMS
-      onnx_light::lib_onnx_core onnx_light::lib_onnx_manipulations
-      onnx_light::lib_onnx_lib onnx_light::lib_onnx_op
-      onnx_light::lib_onnx_shape onnx_light::lib_onnx_patterns
-      onnx_light::lib_onnx_kernels onnx_light::lib_onnx_backend_test
-      onnx_proto::lib_onnx_proto onnx_threads::lib_onnx_threads)
-    get_target_property(_runtime_type ${_runtime} TYPE)
-    if(_runtime_type STREQUAL "SHARED_LIBRARY")
-      list(APPEND _sdk_runtime "$<TARGET_FILE:${_runtime}>")
+endforeach()
+if(ONNX_LIGHT_VIEWER_USE_LOCAL_SDK)
+  foreach(_runtime IN ITEMS "${_cpu_kernels}" "${_cpu_compute}")
+    if(_runtime MATCHES "\\.(so(\\.[0-9]+)*|dylib|dll)$")
+      list(APPEND _sdk_runtime "${_runtime}")
     endif()
   endforeach()
-  if(ONNX_LIGHT_VIEWER_USE_LOCAL_SDK)
-    foreach(_runtime IN ITEMS "${_cpu_kernels}" "${_cpu_compute}")
-      if(_runtime MATCHES "\\.(so(\\.[0-9]+)*|dylib|dll)$")
-        list(APPEND _sdk_runtime "${_runtime}")
+else()
+  foreach(_runtime IN ITEMS onnx_light_cpu::lib_onnx_light_cpu_kernels onnx_light_cpu::ml_cpu_compute)
+    if(TARGET ${_runtime})
+      get_target_property(_runtime_type ${_runtime} TYPE)
+      if(_runtime_type STREQUAL "SHARED_LIBRARY")
+        list(APPEND _sdk_runtime "$<TARGET_FILE:${_runtime}>")
       endif()
-    endforeach()
-  else()
-    foreach(_runtime IN ITEMS onnx_light_cpu::lib_onnx_light_cpu_kernels onnx_light_cpu::ml_cpu_compute)
-      if(TARGET ${_runtime})
-        get_target_property(_runtime_type ${_runtime} TYPE)
-        if(_runtime_type STREQUAL "SHARED_LIBRARY")
-          list(APPEND _sdk_runtime "$<TARGET_FILE:${_runtime}>")
-        endif()
-      endif()
-    endforeach()
-  endif()
-  if(_sdk_runtime)
-    file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/local-sdk-runtime-$<CONFIG>.txt"
-      CONTENT "$<JOIN:${_sdk_runtime},\n>\n")
-    add_custom_target(stage_sdk_runtime
-      COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:onnx_light_viewer>"
-      COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-        ${_sdk_runtime} "$<TARGET_FILE_DIR:onnx_light_viewer>"
-      VERBATIM)
-    add_dependencies(onnx_light_viewer stage_sdk_runtime)
-  endif()
+    endif()
+  endforeach()
+endif()
+if(_sdk_runtime)
+  file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/local-sdk-runtime-$<CONFIG>.txt"
+    CONTENT "$<JOIN:${_sdk_runtime},\n>\n")
+  add_custom_target(stage_sdk_runtime
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:onnx_light_viewer>"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+      ${_sdk_runtime} "$<TARGET_FILE_DIR:onnx_light_viewer>"
+    VERBATIM)
+  add_dependencies(onnx_light_viewer stage_sdk_runtime)
 endif()
 if(MSVC)
   set_property(TARGET onnx_light_viewer PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreadedDLL")
@@ -289,14 +269,11 @@ elseif(ONNX_LIGHT_VIEWER_SDK_VERSION)
   onnx_light_viewer_download_license("onnx-light" "${ONNX_LIGHT_VERSION}"
     "LICENSE" "${_output}/onnx-light.LICENSE")
 else()
-  file(DOWNLOAD
-    "https://raw.githubusercontent.com/xadupre/onnx-light/${ONNX_LIGHT_VERSION}/LICENSE"
-    "${_output}/onnx-light.LICENSE"
-    EXPECTED_HASH "SHA256=d495ab111fc496d1cd0291b4451da584d15c64b8af0895655e9fa52f801ea2c4"
-  )
+  onnx_light_viewer_download_license("onnx-light" "${ONNX_LIGHT_VERSION}"
+    "LICENSE" "${_output}/onnx-light.LICENSE")
 endif()
 configure_file(node_modules/node-addon-api/LICENSE.md "${_output}/node-addon-api.LICENSE" COPYONLY)
-if(ONNX_LIGHT_VIEWER_SDK_VERSION)
+if(_sdk_release)
   onnx_light_viewer_download_license("onnx-light-cpu" "${ONNX_LIGHT_CPU_VERSION}"
     "LICENSE" "${_output}/onnx-light-cpu.LICENSE")
   onnx_light_viewer_download_license("onnx-light-cpu" "${ONNX_LIGHT_CPU_VERSION}"

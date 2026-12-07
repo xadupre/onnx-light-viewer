@@ -36,8 +36,8 @@ assets; the viewer does not install those packages. See the
 
 Requires Node.js 22+, npm, VS Code 1.96+ with `code` on `PATH`, CMake 3.24+,
 a C++20 compiler, and OpenSSL development packages.
-By default, the viewer uses the onnx-light C++ release and builds the
-onnx-light-cpu sources pinned in `CMakeLists.txt`. To use local SDKs instead
+By default, the viewer uses the prebuilt onnx-light and onnx-light-cpu C++
+releases pinned in `CMakeLists.txt`. To use local SDKs instead
 (`--local`), keep `../onnx-light` and `../onnx-light-cpu` alongside this
 checkout, and build and install onnx-light's C++ package into its checkout first
 (`../onnx-light/lib/cmake/onnx_light` must exist).
