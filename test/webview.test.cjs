@@ -36,7 +36,10 @@ test("compares recorded rewrite graphs, positions, and initializer changes", asy
   const details = appendImpactDetails(byId("rewriting-steps"), {
     pattern: "Example",
     impact: {
-      before: [node(0, "Add", ["x", ""], ["a"]), node(1, "Relu", ["a"], ["y"])],
+      before: [
+        node(0, "Add", ["x", "", "bound"], ["a", ""]),
+        node(1, "Relu", ["a"], ["y"]),
+      ],
       after: [node(0, "Mul", ["x", "scale"], ["y"])],
       scope: ["branch"],
       removedInitializers: 1,
@@ -63,6 +66,23 @@ test("compares recorded rewrite graphs, positions, and initializer changes", asy
   const after = dialog.querySelector('[aria-label="After graph"]');
   assert.equal(before.querySelectorAll(".rewriting-operator").length, 2);
   assert.equal(after.querySelectorAll(".rewriting-operator").length, 1);
+  const beforeDescription = before.querySelector("desc");
+  assert.equal(before.getAttribute("aria-describedby"), beforeDescription.id);
+  assert.match(beforeDescription.textContent, /Add \(#0\)/);
+  assert.match(
+    beforeDescription.textContent,
+    /Inputs: 0: x, 1: \(omitted\), 2: bound/,
+  );
+  assert.match(beforeDescription.textContent, /Outputs: 0: a, 1: \(omitted\)/);
+  assert.match(
+    beforeDescription.textContent,
+    /Tensor "a" connects Add \(#0\) to Relu \(#1\) at input 0/,
+  );
+  const afterDescription = after.querySelector("desc");
+  assert.match(
+    afterDescription.textContent,
+    /Tensor "scale" connects scale \(Added initializer\) to Mul \(#0\) at input 1/,
+  );
   assert.match(
     after.querySelector(".rewriting-initializer").textContent,
     /scale.*Added initializer/s,

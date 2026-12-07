@@ -25,13 +25,19 @@ function createRewritingImpact(byId) {
       : `#${node.index}`;
   }
 
+  function ports(label, names) {
+    if (!names?.length) return;
+    const values = names.some((name) => !name)
+      ? names.map((name, index) => `${index}: ${name || "(omitted)"}`)
+      : names;
+    return `${label}: ${values.join(", ")}`;
+  }
+
   function nodeDetails(node) {
     return [
       node.name && `Name: ${node.name}`,
-      node.inputs?.some(Boolean) &&
-        `Inputs: ${node.inputs.filter(Boolean).join(", ")}`,
-      node.outputs?.some(Boolean) &&
-        `Outputs: ${node.outputs.filter(Boolean).join(", ")}`,
+      ports("Inputs", node.inputs),
+      ports("Outputs", node.outputs),
       ...(node.attributes ?? []).map(({ name, value }) => `${name}: ${value}`),
     ].filter(Boolean);
   }
@@ -88,7 +94,9 @@ function createRewritingImpact(byId) {
     const svg = svgElement("svg", {
       role: "img",
       "aria-label": `${title} graph`,
+      "aria-describedby": `rewriting-${title.toLowerCase()}-graph-description`,
     });
+    const connections = [];
     const arrowId = `rewriting-arrow-${title.toLowerCase()}`;
     const marker = svgElement("marker", {
       id: arrowId,
@@ -119,6 +127,9 @@ function createRewritingImpact(byId) {
       node.inputs.forEach((name, index) => {
         const source = producers.get(name);
         if (source === undefined) return;
+        connections.push(
+          `Tensor ${JSON.stringify(name)} connects ${vertices[source].label} (${vertices[source].caption}) to ${node.label} (${node.caption}) at input ${index}.`,
+        );
         const from = positions.get(source);
         const to = positions.get(node.id);
         const { width, height } = sizes.get(node.id);
@@ -142,6 +153,22 @@ function createRewritingImpact(byId) {
         for (const { x, y } of points) include(x, y);
       });
     }
+    const description = [
+      ...vertices.map(
+        ({ label, caption, details }) =>
+          `${label} (${caption})${details.length ? `: ${details.join("; ")}` : ""}.`,
+      ),
+      connections.length
+        ? `Tensor connections: ${connections.join(" ")}`
+        : "No tensor connections were recorded.",
+    ].join(" ");
+    svg.append(
+      svgElement(
+        "desc",
+        { id: `rewriting-${title.toLowerCase()}-graph-description` },
+        description,
+      ),
+    );
     for (const { id, label, caption, details, initializer } of vertices) {
       const { x, y } = positions.get(id);
       const { width, height } = sizes.get(id);
