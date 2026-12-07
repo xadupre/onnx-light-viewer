@@ -627,6 +627,9 @@ function createFusionPanel({
       "apply-global-rewriting",
     ])
       byId(id).disabled = busy || !canFuse();
+    byId("global-rewriting-tag-nodes").disabled =
+      byId("global-rewriting-operation").disabled ||
+      !partitionPatterns.includes(byId("global-rewriting-operation").value);
     for (const button of byId("unfuse-history").querySelectorAll("button"))
       button.disabled = busy || button.dataset.nodeCount === "0";
     selectionPatternControls();
@@ -1535,21 +1538,34 @@ function createFusionPanel({
       ...versions,
     });
   });
+  byId("global-rewriting-operation").addEventListener("change", () =>
+    fusionControls(fusionBusy),
+  );
   byId("apply-global-rewriting").addEventListener("click", () => {
     if (byId("apply-global-rewriting").disabled) return;
     const operation = byId("global-rewriting-operation").value;
     const identity = operation === "IdentityRemoval";
+    const tagNodes = !identity && byId("global-rewriting-tag-nodes").checked;
     clearFusionPreview();
     fusionControls(
       true,
-      identity ? "Removing Identity nodes…" : "Partitioning the graph…",
+      identity
+        ? "Removing Identity nodes…"
+        : tagNodes
+          ? "Tagging graph nodes…"
+          : "Partitioning the graph…",
     );
     requestAction(
       identity ? "remove-identities" : "partition-model",
-      identity ? "Remove Identity nodes" : "Partition ONNX model",
+      identity
+        ? "Remove Identity nodes"
+        : tagNodes
+          ? "Tag ONNX graph nodes"
+          : "Partition ONNX model",
       {
         requestId: ++fusionRequest,
         ...(identity ? {} : { pattern: operation }),
+        ...(tagNodes ? { tagNodes } : {}),
       },
     );
   });

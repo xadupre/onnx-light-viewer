@@ -169,6 +169,41 @@ test("graph snapshots preserve SDK group tags and overlapping memberships", asyn
   assert.equal(untagged.partitionGroup, undefined);
 });
 
+test("RepeatedLayer tag-only optimization preserves the original operators", async () => {
+  const node = (opType, inputs, output) =>
+    Buffer.concat([
+      ...inputs.map((input) => bytesField(1, input)),
+      bytesField(2, output),
+      bytesField(4, opType),
+    ]);
+  const source = memoryTestModel([2, 2], {
+    nodes: [
+      node("MatMul", ["x", "x"], "a"),
+      node("Relu", ["a"], "b"),
+      node("MatMul", ["b", "b"], "c"),
+      node("Relu", ["c"], "y"),
+    ],
+  });
+  const original = source.graph();
+  const tagged = await source.optimize(["RepeatedLayer"], "TagGroups");
+  assert.equal(tagged.fusionCount(), 1);
+  const nodes = tagged.graph().nodes;
+  assert.deepEqual(
+    nodes.map(({ repeatedLayer, ...node }) => node),
+    original.nodes,
+  );
+  assert.deepEqual(
+    nodes.map((node) => node.repeatedLayer),
+    [
+      "family=0;occurrence=0",
+      "family=0;occurrence=0",
+      "family=0;occurrence=1",
+      "family=0;occurrence=1",
+    ],
+  );
+  assert.deepEqual(source.graph(), original);
+});
+
 test("model comparison uses SDK rewrites, including changed attributes, without changing either model", async () => {
   const source = loadModel(modelBytes("fusion.onnx"), "fusion.onnx");
   const target = loadModel(

@@ -504,6 +504,7 @@ export function webviewHtml(
             <section id="global-rewriting-panel" class="fusion-picker" aria-labelledby="global-rewriting-title" hidden>
               <h3 id="global-rewriting-title">Global Rewriting</h3>
               <div class="form-grid"><label for="global-rewriting-operation">Operation</label><select id="global-rewriting-operation"><option value="IdentityRemoval">IdentityRemoval</option><optgroup label="Partition"><option value="RepeatedLayer">RepeatedLayer</option><option value="PartitionGroup">PartitionGroup</option></optgroup></select></div>
+              <label><input id="global-rewriting-tag-nodes" type="checkbox" disabled> Tag nodes only (keep existing operators)</label>
               <p>Apply the selected operation to the graph and add its rewriting steps. Use Unfuse to undo; save a copy to keep changes.</p>
               <div class="fusion-selection-controls"><button id="apply-global-rewriting" class="primary" disabled>Apply</button></div>
             </section>

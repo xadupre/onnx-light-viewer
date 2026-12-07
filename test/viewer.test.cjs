@@ -8598,6 +8598,7 @@ test("Global Rewriting exposes identity removal and partitions outside the patte
     );
   clearBusy();
   const picker = document.getElementById("global-rewriting-operation");
+  const annotate = document.getElementById("global-rewriting-tag-nodes");
   const panel = document.getElementById("global-rewriting-panel");
   assert.equal(
     panel.closest("#fusion-panel"),
@@ -8624,6 +8625,8 @@ test("Global Rewriting exposes identity removal and partitions outside the patte
     if (panel.hidden) global.click();
     assert.equal(panel.hidden, false);
     picker.value = pattern;
+    picker.dispatchEvent(new window.Event("change"));
+    assert.equal(annotate.disabled, pattern === "IdentityRemoval");
     document.getElementById("apply-global-rewriting").click();
     assert.equal(panel.hidden, false);
     assert.equal(
@@ -8635,9 +8638,19 @@ test("Global Rewriting exposes identity removal and partitions outside the patte
       pattern === "IdentityRemoval" ? undefined : pattern,
     );
     assert.equal(picker.disabled, true);
+    assert.equal(annotate.disabled, true);
     assert.equal(global.disabled, true);
     clearBusy();
     assert.equal(picker.disabled, false);
+    if (pattern !== "IdentityRemoval") {
+      annotate.click();
+      document.getElementById("apply-global-rewriting").click();
+      assert.equal(messages.at(-1).type, "partition-model");
+      assert.equal(messages.at(-1).pattern, pattern);
+      assert.equal(messages.at(-1).tagNodes, true);
+      clearBusy();
+      annotate.click();
+    }
   }
   load(demoGraph);
   assert.equal(panel.hidden, false);
@@ -15118,7 +15131,14 @@ test("group tags can be selected individually and by source with overlapping nod
   assert.equal(outlines().length, 4);
   assert.equal(choices().length, 4);
   assert.ok(choices().every((input) => input.checked));
-  byId("show-layer-blocks").click();
+  const toggle = byId("show-layer-blocks");
+  const overlay = byId("layer-blocks");
+  assert.equal(toggle.getAttribute("aria-pressed"), "true");
+  assert.equal(overlay.getAttribute("display"), "inline");
+  toggle.click();
+  load(model);
+  assert.equal(overlay.getAttribute("display"), "none");
+  toggle.click();
   const first = outlines().find(
     (outline) => outline.dataset.scope === repeated,
   );

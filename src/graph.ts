@@ -339,7 +339,11 @@ export interface OptimizationReport {
 }
 
 export type OptimizationOperation =
-  "Optimize" | "IdentityRemoval" | "ConstantFolding" | "RemoveUnusedNodes";
+  | "Optimize"
+  | "TagGroups"
+  | "IdentityRemoval"
+  | "ConstantFolding"
+  | "RemoveUnusedNodes";
 
 export interface MemoryDimension {
   key: string;
