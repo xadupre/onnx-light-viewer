@@ -14930,7 +14930,7 @@ function chainGraph(length = 6) {
   };
 }
 
-test("layer blocks use exact name scopes, follow drags and reset with the graph", (t) => {
+test("layer blocks show exact name scopes by default, follow drags and reset with the graph", (t) => {
   const { document, window, load, pointer } = openViewer(t);
   const model = chainGraph();
   const byId = (id) => document.getElementById(id);
@@ -14948,7 +14948,8 @@ test("layer blocks use exact name scopes, follow drags and reset with the graph"
   model.nodes.forEach((node, index) => (node.nameScopes = scopes[index]));
   load(model);
   assert.equal(toggle.hidden, false);
-  assert.equal(byId("layer-blocks").getAttribute("display"), "none");
+  assert.equal(toggle.getAttribute("aria-pressed"), "true");
+  assert.equal(byId("layer-blocks").getAttribute("display"), "inline");
   assert.deepEqual(
     [...document.querySelectorAll(".layer-block")].map(
       (rect) => rect.dataset.scope,
@@ -14956,6 +14957,16 @@ test("layer blocks use exact name scopes, follow drags and reset with the graph"
     ["model.layers.0", "model.layers.10", "decoder.layers.0"],
   );
   const outlines = [...document.querySelectorAll(".layer-block")];
+  for (const outline of outlines) {
+    assert.ok(Number(outline.getAttribute("width")) > 0);
+    assert.ok(Number(outline.getAttribute("height")) > 0);
+    assert.equal(
+      window.getComputedStyle(outline).getPropertyValue("stroke-dasharray"),
+      "8 6",
+    );
+  }
+  toggle.click();
+  assert.equal(byId("layer-blocks").getAttribute("display"), "none");
   const initialGeometry = outlines.map((outline) => outline.outerHTML);
   const firstPosition = nodePositions(document)[0];
   pointer(
@@ -14972,9 +14983,9 @@ test("layer blocks use exact name scopes, follow drags and reset with the graph"
     initialGeometry,
   );
   byId("refresh-positions").click();
+  toggle.click();
   for (const modifier of ["shiftKey", "ctrlKey", "metaKey"]) {
     load(model);
-    toggle.click();
     const outline = document.querySelector('[data-scope="model.layers.0"]');
     const bounds = {
       left: Number(outline.getAttribute("x")),
@@ -15022,9 +15033,7 @@ test("layer blocks use exact name scopes, follow drags and reset with the graph"
       ["node-0", "node-1", "node-5"],
     );
     assert.equal(outline.getAttribute("aria-pressed"), "false");
-    toggle.click();
   }
-  toggle.click();
   const block = document.querySelector('[data-scope="model.layers.0"]');
   const before = nodePositions(document);
   const left = Number(block.getAttribute("x"));
@@ -15118,7 +15127,13 @@ test("group tags can be selected individually and by source with overlapping nod
   assert.equal(outlines().length, 4);
   assert.equal(choices().length, 4);
   assert.ok(choices().every((input) => input.checked));
-  byId("show-layer-blocks").click();
+  const toggle = byId("show-layer-blocks");
+  const overlay = byId("layer-blocks");
+  assert.equal(overlay.getAttribute("display"), "inline");
+  toggle.click();
+  load(model);
+  assert.equal(overlay.getAttribute("display"), "none");
+  toggle.click();
   const first = outlines().find(
     (outline) => outline.dataset.scope === repeated,
   );
@@ -15183,7 +15198,6 @@ for (const length of [6, 300]) {
     load(model);
     const byId = (id) => document.getElementById(id);
     const graph = byId("graph");
-    byId("show-layer-blocks").click();
     const block = document.querySelector(".layer-block");
     block.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
     const halo = document.querySelector(".layer-block-halo");

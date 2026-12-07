@@ -8,7 +8,7 @@ function createLayerBlocks({ byId, element, isBusy }) {
     "aria-hidden": "true",
   });
   byId("graph").append(outlines, halos);
-  let enabled = false;
+  let enabled = true;
   let active;
   let highlighted = [];
   let blocks = new Map();
