@@ -7958,7 +7958,10 @@ test("keeps deleted impacted nodes inspectable when no result nodes survive", as
   const toggled = once(details, "toggle");
   details.open = true;
   await toggled;
-  assert.match(details.querySelector("li summary").textContent, /Add \(#2\)/);
+  assert.match(
+    details.querySelector("ul li details summary").textContent,
+    /Add \(#2\)/,
+  );
   assert.match(details.querySelector("pre").textContent, /Name: constant_sum/);
   assert.match(details.querySelector("pre").textContent, /a, b/);
   assert.match(details.textContent, /AfterNo operators/);
