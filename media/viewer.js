@@ -2361,43 +2361,99 @@ function arrangeConnectionLabels() {
     };
   });
   const labels = graphSpatialIndex(entries);
-  const nodes = graphSpatialIndex(
-    [...nodeViews.values()].map(({ position, halfWidth, halfHeight }) => ({
+  const nodeBoxes = [...nodeViews.values()].map(
+    ({ position, halfWidth, halfHeight }) => ({
       bounds: {
         left: position.x - halfWidth,
         top: position.y - halfHeight,
         right: position.x + halfWidth,
         bottom: position.y + halfHeight,
       },
-    })),
+    }),
   );
+  const nodes = graphSpatialIndex(nodeBoxes);
+  const bands = new Map();
+  const bandHeight = 128;
+  const eachBand = (box, visit) => {
+    const first = Math.floor(box.top / bandHeight);
+    const last = Math.floor(box.bottom / bandHeight);
+    for (let band = first; band <= last; band++) visit(band);
+  };
+  const occupy = (box) =>
+    eachBand(box, (band) => {
+      const extent = bands.get(band);
+      if (extent) {
+        extent.left = Math.min(extent.left, box.left);
+        extent.right = Math.max(extent.right, box.right);
+      } else bands.set(band, { left: box.left, right: box.right });
+    });
+  for (const { bounds } of nodeBoxes) occupy(bounds);
   for (const entry of entries) {
     const { connection } = entry;
     const budget = { remaining: 256 };
     let placed = false;
     for (const fraction of [0.5, 0.25, 0.75, 0.125, 0.875]) {
       if (budget.remaining <= 0) break;
-      for (const offset of [0, -32, 32, -64, 64, -128, 128, -256, 256]) {
-        if (budget.remaining <= 0) break;
-        connection.labelFraction = fraction;
+      connection.labelFraction = fraction;
+      const candidates = [0];
+      const seen = new Set(candidates);
+      for (
+        let attempt = 0;
+        attempt < 4 && candidates.length && budget.remaining > 0;
+        attempt++
+      ) {
+        candidates.sort((a, b) => Math.abs(a) - Math.abs(b) || a - b);
+        const offset = candidates.shift();
         connection.labelOffset = offset;
         const bounds = connectionLabelBounds(connection);
-        if (
-          labels.find(bounds, (other) => other.placed, budget) ||
-          nodes.find(bounds, () => true, budget)
-        )
-          continue;
-        entry.bounds = bounds;
-        placed = true;
-        break;
+        const blocker =
+          labels.find(bounds, (other) => other.placed, budget) ??
+          nodes.find(bounds, () => true, budget);
+        if (!blocker) {
+          entry.bounds = bounds;
+          placed = true;
+          break;
+        }
+        if (!blocker.bounds) break;
+        for (const next of [
+          offset + blocker.bounds.left - bounds.right - 1,
+          offset + blocker.bounds.right - bounds.left + 1,
+        ]) {
+          if (!seen.has(next)) {
+            seen.add(next);
+            candidates.push(next);
+          }
+        }
       }
       if (placed) break;
     }
     if (!placed) {
       connection.labelFraction = 0.5;
       connection.labelOffset = 0;
+      const original = connectionLabelBounds(connection);
+      let left = Infinity;
+      let right = -Infinity;
+      // Conservative row extents provide a clear fallback when the search budget is spent.
+      eachBand(original, (band) => {
+        const extent = bands.get(band);
+        if (extent) {
+          left = Math.min(left, extent.left);
+          right = Math.max(right, extent.right);
+        }
+      });
+      if (
+        left !== Infinity &&
+        original.right >= left &&
+        original.left <= right
+      ) {
+        const before = left - original.right - 1;
+        const after = right - original.left + 1;
+        connection.labelOffset =
+          Math.abs(before) <= Math.abs(after) ? before : after;
+      }
       entry.bounds = connectionLabelBounds(connection);
     }
+    occupy(entry.bounds);
     entry.placed = true;
     labels.update(entry);
     updateConnection(connection);

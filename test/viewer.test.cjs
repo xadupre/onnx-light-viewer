@@ -15412,12 +15412,17 @@ test("staggered carried-result labels avoid neighboring labels and follow a grou
       const lines = [...label.children, ...info.children];
       const x = Number(label.getAttribute("x"));
       const y = Number(label.getAttribute("y"));
-      const halfWidth =
-        Math.max(...lines.map((line) => line.textContent.length * 6)) / 2 + 4;
+      const width = Math.max(
+        ...lines.map((line) => line.textContent.length * 6),
+      );
+      const left =
+        x -
+        (label.getAttribute("text-anchor") === "middle" ? width / 2 : 0) -
+        4;
       return {
-        x: x - halfWidth,
+        x: left,
         y: y - 14,
-        right: x + halfWidth,
+        right: left + width + 8,
         bottom: y + lines.length * 14 - 6,
       };
     });
@@ -15497,6 +15502,96 @@ test("staggered carried-result labels avoid neighboring labels and follow a grou
   });
 });
 
+test("crowded long tensor labels do not overlap each other or graph nodes", (t) => {
+  const { document, window, load } = openViewer(t);
+  const name = `${"long_tensor_name_".repeat(7)}value`;
+  load({
+    ...demoGraph,
+    inputs: [name],
+    nodes: [{ ...demoGraph.nodes[0], inputs: Array(8).fill(name) }],
+    tensors: [{ name, type: "FLOAT", shape: [] }],
+  });
+  const assertClear = () => {
+    const labels = [...document.querySelectorAll(".connection")].map(
+      (group) => {
+        const text = group.querySelector(".tensor-label");
+        const information = group.querySelector(".tensor-info > tspan");
+        const lines = [...text.children, ...information.children];
+        const width = Math.max(
+          ...lines.map((line) => line.textContent.length * 6),
+        );
+        const x = Number(text.getAttribute("x"));
+        const y = Number(text.getAttribute("y"));
+        const left =
+          x -
+          (text.getAttribute("text-anchor") === "middle" ? width / 2 : 0) -
+          4;
+        return {
+          left,
+          top: y - 14,
+          right: left + width + 8,
+          bottom: y + lines.length * 14 - 6,
+          name: group.getAttribute("aria-label"),
+        };
+      },
+    );
+    const nodes = [...document.querySelectorAll("#nodes > g > rect")].map(
+      (rect) => ({
+        left: Number(rect.getAttribute("x")),
+        top: Number(rect.getAttribute("y")),
+        right:
+          Number(rect.getAttribute("x")) + Number(rect.getAttribute("width")),
+        bottom:
+          Number(rect.getAttribute("y")) + Number(rect.getAttribute("height")),
+        name: rect.parentElement.getAttribute("aria-label"),
+      }),
+    );
+    const overlaps = (a, b) =>
+      a.left < b.right &&
+      a.right > b.left &&
+      a.top < b.bottom &&
+      a.bottom > b.top;
+    assert.equal(labels.length, 9);
+    for (const [index, label] of labels.entries()) {
+      for (const other of [...labels.slice(index + 1), ...nodes])
+        assert.equal(
+          overlaps(label, other),
+          false,
+          `${label.name} overlaps ${other.name}`,
+        );
+    }
+    document.getElementById("zoom-fit").click();
+    const [x, y, width, height] = document
+      .getElementById("graph")
+      .getAttribute("viewBox")
+      .split(" ")
+      .map(Number);
+    for (const label of labels)
+      assert.ok(
+        label.left >= x &&
+          label.right <= x + width &&
+          label.top >= y &&
+          label.bottom <= y + height,
+      );
+  };
+  assertClear();
+  window.dispatchEvent(
+    new window.MessageEvent("message", {
+      data: {
+        type: "shape-info",
+        tensors: [
+          {
+            name,
+            type: "FLOAT",
+            shape: ["batch", "head_count", "sequence_length", "head_dimension"],
+          },
+        ],
+      },
+    }),
+  );
+  assertClear();
+});
+
 test("crowded label placement bounds spatial comparisons across candidate attempts", (t) => {
   const { document, window } = openViewer(t);
   for (const count of [256, 512, 1024]) {
@@ -15515,7 +15610,12 @@ test("crowded label placement bounds spatial comparisons across candidate attemp
         getComputedStyle: window.getComputedStyle,
         svg: document.getElementById("graph"),
         connections,
-        nodeViews: new Map(),
+        nodeViews: new Map([
+          [
+            "distant",
+            { position: { x: -10000, y: 40 }, halfWidth: 40, halfHeight: 40 },
+          ],
+        ]),
         camera: undefined,
         shortName: window.shortName,
         wrapConnectionLabel: window.wrapConnectionLabel,
@@ -15547,11 +15647,26 @@ test("crowded label placement bounds spatial comparisons across candidate attemp
       `${count} labels required ${comparisons} spatial comparisons`,
     );
     t.diagnostic(`${count} crowded labels: ${comparisons} spatial comparisons`);
+    assert.equal(connections[0].labelOffset, 0);
     assert.ok(
       connections.every((connection) =>
         Number.isFinite(connection.labelFraction),
       ),
     );
+    const boxes = connections
+      .map((connection) => window.connectionLabelBounds(connection))
+      .sort((a, b) => a.left - b.left);
+    for (let index = 0; index < boxes.length; index++)
+      for (
+        let next = index + 1;
+        next < boxes.length && boxes[next].left <= boxes[index].right;
+        next++
+      )
+        assert.ok(
+          boxes[index].bottom < boxes[next].top ||
+            boxes[next].bottom < boxes[index].top,
+          `${count} crowded labels overlap`,
+        );
   }
 });
 
