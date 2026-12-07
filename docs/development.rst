@@ -40,8 +40,8 @@ The same selection can be used for a manual build with
 
 ``./start.sh`` without options, ``./install.sh`` without ``--local``, and
 ``npm run compile`` without an SDK selection use the versions pinned in
-``CMakeLists.txt`` for CI and release builds: the onnx-light C++ release and the
-onnx-light-cpu source release.
+``CMakeLists.txt`` for CI and release builds: the prebuilt onnx-light and
+onnx-light-cpu C++ releases.
 The binding must match the extension host's OS and architecture, including Linux
 for Remote WSL.
 
