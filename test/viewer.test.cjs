@@ -8598,6 +8598,7 @@ test("Global Rewriting exposes identity removal and partitions outside the patte
   clearBusy();
   const picker = document.getElementById("global-rewriting-operation");
   const panel = document.getElementById("global-rewriting-panel");
+  const annotate = document.getElementById("global-rewriting-annotate");
   assert.equal(
     panel.closest("#fusion-panel"),
     document.getElementById("fusion-panel"),
@@ -8615,14 +8616,26 @@ test("Global Rewriting exposes identity removal and partitions outside the patte
   assert.equal(panel.hidden, true);
   assert.equal(global.getAttribute("aria-expanded"), "false");
   assert.equal(messages.length, requestCount);
-  for (const pattern of [
-    "IdentityRemoval",
-    "RepeatedLayer",
-    "PartitionGroup",
+  assert.equal(annotate.checked, false);
+  for (const [pattern, expectedAnnotation] of [
+    ["RepeatedLayer", false],
+    ["RepeatedLayer", true],
+    ["PartitionGroup", true],
+    ["IdentityRemoval", undefined],
   ]) {
     if (panel.hidden) global.click();
     assert.equal(panel.hidden, false);
     picker.value = pattern;
+    picker.dispatchEvent(new window.Event("change", { bubbles: true }));
+    assert.equal(
+      annotate.closest("label").hidden,
+      pattern === "IdentityRemoval",
+    );
+    if (
+      expectedAnnotation !== undefined &&
+      annotate.checked !== expectedAnnotation
+    )
+      annotate.click();
     document.getElementById("apply-global-rewriting").click();
     assert.equal(panel.hidden, false);
     assert.equal(
@@ -8634,9 +8647,12 @@ test("Global Rewriting exposes identity removal and partitions outside the patte
       pattern === "IdentityRemoval" ? undefined : pattern,
     );
     assert.equal(picker.disabled, true);
+    assert.equal(messages.at(-1).annotate, expectedAnnotation);
+    assert.equal(annotate.disabled, true);
     assert.equal(global.disabled, true);
     clearBusy();
     assert.equal(picker.disabled, false);
+    assert.equal(annotate.disabled, false);
   }
   load(demoGraph);
   assert.equal(panel.hidden, false);

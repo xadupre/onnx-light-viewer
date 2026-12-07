@@ -625,6 +625,7 @@ function createFusionPanel({
     for (const id of [
       "global-rewriting",
       "global-rewriting-operation",
+      "global-rewriting-annotate",
       "apply-global-rewriting",
     ])
       byId(id).disabled = busy || !canFuse();
@@ -1483,21 +1484,35 @@ function createFusionPanel({
       ...versions,
     });
   });
+  byId("global-rewriting-operation").addEventListener("change", () => {
+    byId("global-rewriting-annotate-field").hidden =
+      byId("global-rewriting-operation").value === "IdentityRemoval";
+  });
   byId("apply-global-rewriting").addEventListener("click", () => {
     if (byId("apply-global-rewriting").disabled) return;
     const operation = byId("global-rewriting-operation").value;
     const identity = operation === "IdentityRemoval";
+    const annotate = !identity && byId("global-rewriting-annotate").checked;
+    const description = identity
+      ? "Remove Identity nodes"
+      : annotate
+        ? "Annotate ONNX nodes"
+        : "Partition ONNX model";
     clearFusionPreview();
     fusionControls(
       true,
-      identity ? "Removing Identity nodes…" : "Partitioning the graph…",
+      identity
+        ? "Removing Identity nodes…"
+        : annotate
+          ? "Annotating nodes…"
+          : "Partitioning the graph…",
     );
     requestAction(
       identity ? "remove-identities" : "partition-model",
-      identity ? "Remove Identity nodes" : "Partition ONNX model",
+      description,
       {
         requestId: ++fusionRequest,
-        ...(identity ? {} : { pattern: operation }),
+        ...(identity ? {} : { pattern: operation, annotate }),
       },
     );
   });

@@ -620,6 +620,7 @@ export interface NativeModel {
     operation: OptimizationOperation,
     sourceFilePath?: string,
     path?: GraphPath,
+    options?: { tagNodes?: boolean },
   ): Promise<NativeModel>;
   previewFusion(
     pattern: string,

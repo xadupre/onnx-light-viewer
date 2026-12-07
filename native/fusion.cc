@@ -13,6 +13,8 @@
 #include <onnx_core/builder/pattern_registry.h>
 #include <onnx_core/graph/graph_manipulations.h>
 #include <onnx_extensions/kernels/kernel_dispatch_table.h>
+#include <onnx_extensions/patterns/collections/layer_pattern.h>
+#include <onnx_extensions/patterns/collections/partition_group_pattern.h>
 #include <onnx_extensions/patterns/dispatch_table.h>
 #include <onnx_extensions/patterns/function_pattern.h>
 #include <onnx_extensions/shapes/dispatch_table.h>
@@ -689,7 +691,7 @@ public:
                std::string path, std::string scenario = "", bool all = false,
                std::string operation = "", std::optional<size_t> diagnostic_anchor = std::nullopt,
                bool append_rewriting = false, std::shared_ptr<StoredModel> prefix_source = nullptr,
-               size_t prefix_steps = 0)
+               size_t prefix_steps = 0, bool tag_nodes = false)
       : Napi::AsyncWorker(env), started_(std::chrono::steady_clock::now()),
         deferred_(Napi::Promise::Deferred::New(env)), source_(std::move(source)),
         canonical_(operation == "RecordRewriting" && source_->fusion_base ? source_->fusion_base
@@ -699,7 +701,8 @@ public:
         anchors_(std::move(anchors)), path_(std::move(path)), history_(source_->fusion_history),
         scenario_(std::move(scenario)), all_(all), operation_(std::move(operation)),
         diagnostic_anchor_(diagnostic_anchor), append_rewriting_(append_rewriting),
-        prefix_source_(std::move(prefix_source)), prefix_steps_(prefix_steps) {
+        prefix_source_(std::move(prefix_source)), prefix_steps_(prefix_steps),
+        tag_nodes_(tag_nodes) {
     const auto &retained_weights =
         operation_ == "RecordRewriting" ? source_->external_weights : canonical_->external_weights;
     for (const auto &weight : retained_weights)
@@ -1131,11 +1134,27 @@ private:
       capture("RemoveUnusedNodes");
     } else {
       std::vector<std::unique_ptr<builder::PatternOptimization>> chosen;
-      for (const auto &name : patterns_)
-        chosen.push_back(ResolvePattern(function_patterns_, name));
+      if (tag_nodes_) {
+        if (patterns_[0] == "RepeatedLayer")
+          chosen.push_back(std::make_unique<ol::onnx_patterns::RepeatedLayerPattern>(
+              0, ol::core::graph::RepeatedLayerOptions{}.max_growth_attempts, true));
+        else {
+          const ol::core::graph::OperatorGroupOptions defaults;
+          chosen.push_back(std::make_unique<ol::onnx_patterns::PartitionGroupPattern>(
+              0, defaults.max_boundary_bytes, defaults.min_group_nodes, defaults.max_group_nodes,
+              defaults.max_constant_inputs, true));
+        }
+      } else {
+        for (const auto &name : patterns_)
+          chosen.push_back(ResolvePattern(function_patterns_, name));
+      }
       builder::GraphGraph optimizer(graph, std::move(chosen));
       optimization_report_ = std::make_shared<builder::OptimizationReport>();
-      auto rewrites = optimizer.Optimize(-1, optimization_report_.get());
+      builder::ConstantFoldingOptions folding;
+      folding.enabled = !tag_nodes_;
+      auto rewrites = optimizer.Optimize(-1, optimization_report_.get(), folding,
+                                         /*remove_unused=*/!tag_nodes_, {}, false, false,
+                                         /*move_shape_and_size_nodes=*/!tag_nodes_);
       plan_.ref_added_functions() = rewrites.added_functions().SharedCopy();
       plan_.ref_required_opset_imports() = rewrites.required_opset_imports();
       plan_.ref_replaced_function_ids() = rewrites.replaced_function_ids();
@@ -1427,6 +1446,7 @@ private:
   bool append_rewriting_;
   std::shared_ptr<StoredModel> prefix_source_;
   size_t prefix_steps_;
+  bool tag_nodes_;
 };
 
 FunctionPatterns ReadFunctionPatterns(const Napi::CallbackInfo &call,
@@ -1751,6 +1771,15 @@ void AddFusionMethods(Napi::Env env, Napi::Object result, std::shared_ptr<Stored
           const auto operation = call[1].As<Napi::String>().Utf8Value();
           if (operation != "Optimize" && !IsGlobalPass(operation))
             throw std::runtime_error("Unknown optimization mode.");
+          bool tag_nodes = false;
+          if (!call[4].IsUndefined()) {
+            if (!call[4].IsObject() || call[4].IsArray())
+              throw std::runtime_error("Expected an optimization options object.");
+            const auto tag = call[4].As<Napi::Object>().Get("tagNodes");
+            if (!tag.IsUndefined() && !tag.IsBoolean())
+              throw std::runtime_error("Expected a boolean tagNodes option.");
+            tag_nodes = tag.IsBoolean() && tag.As<Napi::Boolean>().Value();
+          }
           ol::onnx_patterns::RegisterPatterns();
           ol::onnx_shapes::RegisterShapeFunctions();
           ol::onnx_kernels::RegisterKernelFunctions();
@@ -1761,19 +1790,25 @@ void AddFusionMethods(Napi::Env env, Napi::Object result, std::shared_ptr<Stored
             if (!selected.Get(i).IsString())
               throw std::runtime_error("Invalid optimization pattern.");
             auto name = selected.Get(i).As<Napi::String>().Utf8Value();
-            ResolvePattern(*model->function_patterns, name);
+            if (!tag_nodes)
+              ResolvePattern(*model->function_patterns, name);
             if (!unique.insert(name).second)
               throw std::runtime_error("Duplicate optimization pattern.");
             patterns.push_back(std::move(name));
           }
           if (operation != "Optimize" && !patterns.empty())
             throw std::runtime_error("Global passes do not accept fusion patterns.");
+          if (tag_nodes && (operation != "Optimize" || patterns.size() != 1 ||
+                            (patterns[0] != "RepeatedLayer" && patterns[0] != "PartitionGroup")))
+            throw std::runtime_error(
+                "tagNodes requires Optimize with one RepeatedLayer or PartitionGroup pattern.");
           const auto path =
               call[2].IsString() ? call[2].As<Napi::String>().Utf8Value() : model->file_path;
           if (path.find('\0') != std::string::npos)
             throw std::runtime_error("Invalid source model file path.");
           auto worker = std::make_unique<FusionWorker>(call.Env(), model, std::move(patterns),
-                                                       std::nullopt, path, "", false, operation);
+                                                       std::nullopt, path, "", false, operation,
+                                                       std::nullopt, false, nullptr, 0, tag_nodes);
           const auto promise = worker->Promise();
           worker->Queue();
           worker.release();
