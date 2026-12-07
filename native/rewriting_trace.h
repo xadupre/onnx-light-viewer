@@ -65,6 +65,8 @@ CaptureFusionImpact(const ol::LocalRewritingProto &edit, const Lookup &lookup) {
   impact->removed_initializers =
       edit.removed_initializers().size() + edit.removed_extended_initializers().size();
   impact->added_initializers = edit.added_initializers().size();
+  for (const auto &tensor : edit.added_initializers())
+    impact->added_initializer_names.push_back(tensor.name().value());
   for (const auto index : edit.matched_nodes()) {
     if (edit.graph_path().empty())
       impact->before.push_back(ImpactNode(lookup(index), index));
@@ -74,8 +76,9 @@ CaptureFusionImpact(const ol::LocalRewritingProto &edit, const Lookup &lookup) {
       impact->before.push_back(std::move(node));
     }
   }
-  for (const auto &node : edit.added_nodes())
-    impact->after.push_back(ImpactNode(NodeOrderKey(node)));
+  for (size_t i = 0; i < edit.added_nodes().size(); ++i)
+    impact->after.push_back(
+        ImpactNode(NodeOrderKey(edit.added_nodes(i)), edit.added_nodes_positions(i)));
   return impact;
 }
 

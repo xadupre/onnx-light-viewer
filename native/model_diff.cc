@@ -164,8 +164,8 @@ public:
           }
           for (const auto index : edit.matched_nodes())
             step.before.push_back(CaptureNode(trace->trace.NodeAt(index), index));
-          for (const auto &node : edit.added_nodes())
-            step.after.push_back(CaptureNode(node));
+          for (size_t i = 0; i < edit.added_nodes().size(); ++i)
+            step.after.push_back(CaptureNode(edit.added_nodes(i), edit.added_nodes_positions(i)));
           trace->trace.Apply(edit, true);
         }
         step.removed_initializers.assign(edit.removed_initializers().begin(),

@@ -1035,6 +1035,11 @@ export function webviewHtml(
     <div id="tensor-statistics-content"></div>
     <button id="tensor-statistics-save" hidden disabled>Save statistics…</button>
   </dialog>
+  <dialog id="rewriting-impact-dialog" aria-labelledby="rewriting-impact-title">
+    <header class="inspector-heading"><h2 id="rewriting-impact-title"></h2><button id="close-rewriting-impact" type="button" autofocus>Close</button></header>
+    <p id="rewriting-impact-context"></p>
+    <div id="rewriting-impact-graphs"></div>
+  </dialog>
   <dialog id="optimization-report" aria-labelledby="optimization-report-title">
     <header class="inspector-heading"><h2 id="optimization-report-title">Global optimization report</h2><button id="close-optimization-report" autofocus>Close</button></header>
     <p id="optimization-report-scope"></p>
@@ -1049,6 +1054,7 @@ export function webviewHtml(
   <script nonce="${nonce}" src="${resource("export-panel.js")}"></script>
   <script nonce="${nonce}" src="${resource("inspector.js")}"></script>
   <script nonce="${nonce}" src="${resource("metadata-panel.js")}"></script>
+  <script nonce="${nonce}" src="${resource("rewriting-impact.js")}"></script>
   <script nonce="${nonce}" src="${resource("fusion-panel.js")}"></script>
   <script nonce="${nonce}" src="${resource("comparison-panel.js")}"></script>
   <script nonce="${nonce}" src="${resource("pattern-panel.js")}"></script>

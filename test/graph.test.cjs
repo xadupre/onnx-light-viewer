@@ -5821,6 +5821,7 @@ test("inspects long saved rewriting scenarios with indexed node provenance", () 
     assert.equal(step.inspectionError, undefined);
     assert.equal(step.impact.before[0].name, names[i]);
     assert.equal(step.impact.after[0].name, `replacement-${i}`);
+    assert.equal(step.impact.after[0].index, i);
   }
 });
 
@@ -5969,6 +5970,10 @@ test("previews global cleanup passes independently, folds real values and preser
     foldedMatch.impact.before.some((node) => node.name === "constant_sum"),
   );
   assert.ok(foldedMatch.impact.addedInitializers > 0);
+  assert.equal(
+    foldedMatch.impact.addedInitializerNames.length,
+    foldedMatch.impact.addedInitializers,
+  );
   assert.equal(
     graph.nodes.some((node) => node.name === "constant_sum"),
     false,

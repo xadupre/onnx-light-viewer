@@ -11,6 +11,7 @@ function createFusionPanel({
   selectedNodes,
   focusNodes,
 }) {
+  const { appendImpactDetails, closeImpactGraph } = createRewritingImpact(byId);
   let fusionGraph;
   let fusionRequest = 0;
   let fusionCompletion;
@@ -1012,59 +1013,6 @@ function createFusionPanel({
         parts.push(`${count} initializer${count === 1 ? "" : "s"} ${action}`);
     return parts.join("; ");
   }
-  function appendImpactDetails(container, match, expanded = false) {
-    if (!match.impact && !match.inspectionError) return;
-    const details = document.createElement("details");
-    details.className = "fusion-impact";
-    const summary = document.createElement("summary");
-    summary.textContent = "Before / after this operation";
-    details.append(summary);
-    const populate = () => {
-      if (!details.open || details.childElementCount > 1) return;
-      if (match.inspectionError) {
-        const error = document.createElement("p");
-        error.textContent = `Could not inspect this rewriting: ${match.inspectionError}`;
-        details.append(error);
-      }
-      if (!match.impact) return;
-      if (match.impact.scope.length) {
-        const scope = document.createElement("p");
-        scope.textContent = `Scope: ${match.impact.scope.join(" / ")}`;
-        details.append(scope);
-      }
-      for (const [title, nodes] of [
-        ["Before", match.impact.before],
-        ["After", match.impact.after],
-      ]) {
-        const heading = document.createElement("h4");
-        heading.textContent = title;
-        const text = document.createElement("pre");
-        text.textContent = nodes.length
-          ? nodes
-              .map((node) => {
-                const index = node.index === undefined ? "" : `#${node.index} `;
-                const name = node.name ? `${node.name}: ` : "";
-                const domain = node.domain ? `${node.domain}::` : "";
-                const attributes = node.attributes?.length
-                  ? ` [${node.attributes.map((attribute) => `${attribute.name}=${attribute.value}`).join(", ")}]`
-                  : "";
-                return node.opType
-                  ? `${index}${name}${domain}${node.opType}(${node.inputs.join(", ")}) -> ${node.outputs.join(", ")}${attributes}`
-                  : `${index}Node`;
-              })
-              .join("\n")
-          : "No nodes.";
-        details.append(heading, text);
-      }
-    };
-    details.addEventListener("toggle", populate);
-    if (expanded) {
-      details.open = true;
-      populate();
-    }
-    container.append(details);
-    return details;
-  }
   function showOptimizationResults() {
     const queued = pendingRewritings.flatMap((operation) =>
       operation.matches.map((match) => ({
@@ -1981,6 +1929,7 @@ function createFusionPanel({
     return true;
   }
   function reset(graph, operationRequestId, file) {
+    closeImpactGraph();
     const keepFusion = undoBusy && !byId("fusion-panel").hidden;
     undoBusy = false;
     if (operationRequestId !== fusionRequest) restoreFunctionEditor = false;
@@ -2124,6 +2073,7 @@ function createFusionPanel({
     openSelectionPattern,
     refresh: () => fusionControls(fusionBusy),
     invalidate: () => {
+      closeImpactGraph();
       restoreFunctionEditor = false;
       if (byId("selection-pattern-dialog").open)
         byId("selection-pattern-dialog").close();
