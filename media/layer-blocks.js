@@ -8,8 +8,7 @@ function createLayerBlocks({ byId, element, isBusy }) {
     "aria-hidden": "true",
   });
   byId("graph").append(outlines, halos);
-  let enabled = false;
-  let visibilityPreference;
+  let enabled = true;
   let active;
   let highlighted = [];
   let blocks = new Map();
@@ -156,9 +155,6 @@ function createLayerBlocks({ byId, element, isBusy }) {
     toggle.hidden = !available.size;
     picker.hidden = !available.size;
     if (picker.hidden) picker.open = false;
-    enabled =
-      visibilityPreference ??
-      [...available.values()].some(({ source }) => source !== "nameScopes");
     renderBlocks();
   }
 
@@ -231,7 +227,7 @@ function createLayerBlocks({ byId, element, isBusy }) {
   }
 
   toggle.addEventListener("click", () => {
-    visibilityPreference = enabled = !enabled;
+    enabled = !enabled;
     update();
     show();
   });

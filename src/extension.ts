@@ -1110,7 +1110,6 @@ async function configurePanel(
         dimensions?: unknown;
         previewId?: unknown;
         pattern?: unknown;
-        tagNodes?: unknown;
         scenario?: unknown;
         append?: unknown;
         discardPending?: unknown;
@@ -3231,9 +3230,7 @@ async function configurePanel(
                       ? message.type === "remove-identities"
                         ? "Remove Identity nodes"
                         : message.type === "partition-model"
-                          ? message.tagNodes === true
-                            ? "Tag ONNX graph nodes"
-                            : "Partition ONNX model"
+                          ? "Partition ONNX model"
                           : "Optimize ONNX model"
                       : message.type === "apply-rewriting" ||
                           message.type === "select-rewriting"
@@ -3884,7 +3881,6 @@ async function configurePanel(
               ) {
                 const removeIdentities = message.type === "remove-identities";
                 const partition = message.type === "partition-model";
-                const tagNodes = partition && message.tagNodes === true;
                 const rewritingAction = removeIdentities || partition;
                 if (
                   message.backend !== undefined &&
@@ -3908,11 +3904,6 @@ async function configurePanel(
                     message.pattern !== "PartitionGroup"
                   )
                     throw new Error("Choose RepeatedLayer or PartitionGroup.");
-                  if (
-                    message.tagNodes !== undefined &&
-                    typeof message.tagNodes !== "boolean"
-                  )
-                    throw new Error("Choose whether to tag nodes only.");
                   patterns = [message.pattern];
                 } else if (!removeIdentities) {
                   const chosen: unknown = message.patterns;
@@ -3934,11 +3925,7 @@ async function configurePanel(
                 fusionPreview = undefined;
                 const edited = await native.optimize(
                   patterns,
-                  removeIdentities
-                    ? "IdentityRemoval"
-                    : tagNodes
-                      ? "TagGroups"
-                      : "Optimize",
+                  removeIdentities ? "IdentityRemoval" : "Optimize",
                   current.source?.uri.scheme === "file"
                     ? current.source.uri.fsPath
                     : undefined,

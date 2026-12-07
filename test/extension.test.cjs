@@ -7110,43 +7110,6 @@ test("Partition validates its pattern and records native rewritings that undo an
   assert.equal(extension.errors.length, errorCount);
 });
 
-test("PartitionGroup tag-only mode annotates existing nodes and supports save and undo", async (t) => {
-  const { loadModel } = require("../dist/graph");
-  const extension = await openExtension(undefined, undefined, true);
-  t.after(() => extension.dispose());
-  const directory = await mkdtemp(path.join(tmpdir(), "viewer-group-tags-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
-  const graph = () =>
-    extension.messages.findLast(({ type }) => type === "graph").graph;
-  await extension.openFile(require.resolve("../examples/optimization.onnx"));
-  const original = graph();
-  await extension.receive({
-    type: "partition-model",
-    pattern: "PartitionGroup",
-    tagNodes: true,
-  });
-  const info = extension.messages.at(-1);
-  assert.equal(info.type, "fusion-info", info.error);
-  assert.equal(info.changed, true);
-  const tagged = graph().nodes;
-  assert.deepEqual(
-    tagged.map(({ partitionGroup, ...node }) => node),
-    original.nodes,
-  );
-  assert.ok(tagged.some((node) => node.partitionGroup));
-  const destination = path.join(directory, "tagged.onnx");
-  await extension.receive({
-    type: "save",
-    location: destination,
-    overwrite: false,
-    includeRewritings: false,
-  });
-  const saved = loadModel(await readFile(destination), "tagged.onnx");
-  assert.deepEqual(saved.graph().nodes, tagged);
-  await extension.receive({ type: "undo-fusion" });
-  assert.deepEqual(graph(), original);
-});
-
 test("Rewritings removes identities introduced by patterns and keeps replayable undo and save steps", async (t) => {
   const { loadModel } = require("../dist/graph");
   const extension = await openExtension("fusion.onnx", undefined, true);

@@ -13,8 +13,6 @@
 #include <onnx_core/builder/pattern_registry.h>
 #include <onnx_core/graph/graph_manipulations.h>
 #include <onnx_extensions/kernels/kernel_dispatch_table.h>
-#include <onnx_extensions/patterns/collections/layer_pattern.h>
-#include <onnx_extensions/patterns/collections/partition_group_pattern.h>
 #include <onnx_extensions/patterns/dispatch_table.h>
 #include <onnx_extensions/patterns/function_pattern.h>
 #include <onnx_extensions/shapes/dispatch_table.h>
@@ -753,7 +751,7 @@ public:
           ApplyScenario();
         return;
       }
-      if (operation_ != "Optimize" && operation_ != "TagGroups") {
+      if (operation_ != "Optimize") {
         std::vector<ol::EncodedValueProto *> encoded;
         std::set<const ol::TensorProto *> layout_tensors;
         const auto tensors = ModelSaveTensors(snapshot_, &encoded, &layout_tensors);
@@ -1131,29 +1129,12 @@ private:
       graph.RemoveUnusedNodes();
       capture("RemoveUnusedNodes");
     } else {
-      const bool tag_groups = operation_ == "TagGroups";
       std::vector<std::unique_ptr<builder::PatternOptimization>> chosen;
-      for (const auto &name : patterns_) {
-        if (!tag_groups)
-          chosen.push_back(ResolvePattern(function_patterns_, name));
-        else if (name == "RepeatedLayer")
-          chosen.push_back(std::make_unique<ol::onnx_patterns::RepeatedLayerPattern>(
-              0, ol::core::graph::RepeatedLayerOptions{}.max_growth_attempts, true));
-        else {
-          const ol::core::graph::OperatorGroupOptions options;
-          chosen.push_back(std::make_unique<ol::onnx_patterns::PartitionGroupPattern>(
-              0, options.max_boundary_bytes, options.min_group_nodes, options.max_group_nodes,
-              options.max_constant_inputs, true));
-        }
-      }
+      for (const auto &name : patterns_)
+        chosen.push_back(ResolvePattern(function_patterns_, name));
       builder::GraphGraph optimizer(graph, std::move(chosen));
       optimization_report_ = std::make_shared<builder::OptimizationReport>();
-      builder::ConstantFoldingOptions folding_options;
-      folding_options.enabled = false;
-      auto rewrites = tag_groups
-                          ? optimizer.Optimize(-1, optimization_report_.get(), folding_options,
-                                               false, {}, false, false, false)
-                          : optimizer.Optimize(-1, optimization_report_.get());
+      auto rewrites = optimizer.Optimize(-1, optimization_report_.get());
       plan_.ref_added_functions() = rewrites.added_functions().SharedCopy();
       plan_.ref_required_opset_imports() = rewrites.required_opset_imports();
       plan_.ref_replaced_function_ids() = rewrites.replaced_function_ids();
@@ -1767,8 +1748,7 @@ void AddFusionMethods(Napi::Env env, Napi::Object result, std::shared_ptr<Stored
             throw std::runtime_error(
                 "Expected selected patterns, an optimization mode and optional source path.");
           const auto operation = call[1].As<Napi::String>().Utf8Value();
-          const bool tag_groups = operation == "TagGroups";
-          if (operation != "Optimize" && !tag_groups && !IsGlobalPass(operation))
+          if (operation != "Optimize" && !IsGlobalPass(operation))
             throw std::runtime_error("Unknown optimization mode.");
           ol::onnx_patterns::RegisterPatterns();
           ol::onnx_shapes::RegisterShapeFunctions();
@@ -1785,10 +1765,7 @@ void AddFusionMethods(Napi::Env env, Napi::Object result, std::shared_ptr<Stored
               throw std::runtime_error("Duplicate optimization pattern.");
             patterns.push_back(std::move(name));
           }
-          if (tag_groups && (patterns.size() != 1 ||
-                             (patterns[0] != "RepeatedLayer" && patterns[0] != "PartitionGroup")))
-            throw std::runtime_error("Tagging requires RepeatedLayer or PartitionGroup.");
-          if (operation != "Optimize" && !tag_groups && !patterns.empty())
+          if (operation != "Optimize" && !patterns.empty())
             throw std::runtime_error("Global passes do not accept fusion patterns.");
           const auto path =
               call[2].IsString() ? call[2].As<Napi::String>().Utf8Value() : model->file_path;
