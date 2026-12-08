@@ -1114,6 +1114,7 @@ async function configurePanel(
         append?: unknown;
         discardPending?: unknown;
         patterns?: unknown;
+        annotate?: unknown;
         anchor?: unknown;
         anchors?: unknown;
         candidates?: unknown;
@@ -3230,7 +3231,9 @@ async function configurePanel(
                       ? message.type === "remove-identities"
                         ? "Remove Identity nodes"
                         : message.type === "partition-model"
-                          ? "Partition ONNX model"
+                          ? message.annotate === true
+                            ? "Annotate ONNX nodes"
+                            : "Partition ONNX model"
                           : "Optimize ONNX model"
                       : message.type === "apply-rewriting" ||
                           message.type === "select-rewriting"
@@ -3883,6 +3886,13 @@ async function configurePanel(
                 const partition = message.type === "partition-model";
                 const rewritingAction = removeIdentities || partition;
                 if (
+                  message.annotate !== undefined &&
+                  (!partition || typeof message.annotate !== "boolean")
+                )
+                  throw new Error(
+                    "Choose a boolean annotation option for partitioning.",
+                  );
+                if (
                   message.backend !== undefined &&
                   message.backend !== "onnx-light"
                 )
@@ -3930,6 +3940,7 @@ async function configurePanel(
                     ? current.source.uri.fsPath
                     : undefined,
                   path,
+                  message.annotate === true ? { tagNodes: true } : undefined,
                 );
                 if (!isCurrent()) return;
                 const changed =

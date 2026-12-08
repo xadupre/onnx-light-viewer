@@ -12,6 +12,7 @@ Notable changes to ONNX Light Viewer, newest first.
 0.4.0 (2026-12-07)
 ------------------
 
+- Add **Only annotate nodes** to **Rewritings → Global Rewriting** to outline `RepeatedLayer` and `PartitionGroup` regions without extracting local functions.
 - Use the prebuilt onnx-light 0.2.12 and onnx-light-cpu 0.2.12 C++ releases by default; neither SDK is compiled.
 - Restore release packaging by aligning VS Code type definitions with the minimum supported version and preventing independent Dependabot updates.
 - Launch with `start.sh --version VERSION` to use matching prebuilt GitHub C++ SDK releases without compiling either SDK.

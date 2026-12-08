@@ -608,6 +608,7 @@ export class PipelineModel implements NativeModel {
     operation: OptimizationOperation,
     sourceFilePath?: string,
     path: GraphPath = [],
+    options?: { tagNodes?: boolean },
   ): Promise<NativeModel> => {
     const stage = this.select(path);
     this.optimizationPatterns(path);
@@ -615,6 +616,8 @@ export class PipelineModel implements NativeModel {
       patterns,
       operation,
       sourceFilePath,
+      undefined,
+      options,
     );
     const replacement = this.replace(stage.role, edited);
     if (edited.fusionCount() === stage.model.fusionCount()) return replacement;
