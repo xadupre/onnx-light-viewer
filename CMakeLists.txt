@@ -22,7 +22,7 @@ if(ONNX_LIGHT_VIEWER_SDK_VERSION)
   set(_sdk_release "${ONNX_LIGHT_VIEWER_SDK_VERSION}")
 elseif(NOT ONNX_LIGHT_VIEWER_USE_LOCAL_SDK)
   # Pinned prebuilt GitHub C++ releases of both SDKs.
-  set(_sdk_release "0.2.12")
+  set(_sdk_release "0.2.13")
 endif()
 set(ONNX_LIGHT_VERSION "${_sdk_release}")
 if(ONNX_LIGHT_VIEWER_USE_LOCAL_SDK)

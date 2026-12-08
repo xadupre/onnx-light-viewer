@@ -86,18 +86,42 @@ test("CI runs unit tests on Linux, Windows and macOS ARM64 without building docu
   assert.match(source, /python -m pip install -r test\/requirements\.txt/);
 });
 
-test("the separately installed CPU wheel has its own matching release source", () => {
-  const requirements = readFileSync(
-    path.resolve(__dirname, "requirements-cpu.txt"),
+test("native and Python SDK pins use the same release", () => {
+  const cmake = readFileSync(
+    path.resolve(__dirname, "..", "CMakeLists.txt"),
     "utf8",
   );
-  const version = requirements.match(/^onnx-light-cpu==(\S+)$/m);
-  const source = requirements.match(
-    /^--find-links https:\/\/github\.com\/xadupre\/onnx-light-cpu\/releases\/expanded_assets\/(\S+)$/m,
+  const version = cmake.match(/set\(_sdk_release "(\d+\.\d+\.\d+)"\)/)?.[1];
+  assert.ok(version, "Default native SDK release is missing");
+  assert.ok(
+    workflow("tests.yml").includes(
+      `ONNX_LIGHT_VIEWER_SDK_VERSION: "${version}"`,
+    ),
   );
-  assert.ok(version, "CPU wheel version is missing");
-  assert.ok(source, "CPU wheel release source is missing");
-  assert.equal(source[1], version[1]);
+
+  for (const [name, file] of [
+    ["onnx-light", "requirements.txt"],
+    ["onnx-light-cpu", "requirements-cpu.txt"],
+  ]) {
+    const lines = readFileSync(path.resolve(__dirname, file), "utf8").split(
+      /\r?\n/,
+    );
+    assert.ok(lines.includes(`${name}==${version}`), `${name} pin`);
+    assert.ok(
+      lines.includes(
+        `--find-links https://github.com/xadupre/${name}/releases/expanded_assets/${version}`,
+      ),
+      `${name} release source`,
+    );
+    for (const line of lines.filter((line) => line.startsWith(`${name} @ `))) {
+      assert.ok(
+        line.startsWith(
+          `${name} @ https://github.com/xadupre/${name}/releases/download/${version}/${name.replaceAll("-", "_")}-${version}-`,
+        ),
+        line,
+      );
+    }
+  }
 });
 
 test("C++ formatting has a dedicated job with a pinned clang-format version", () => {

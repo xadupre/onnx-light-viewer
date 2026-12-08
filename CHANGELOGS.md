@@ -5,7 +5,7 @@ Notable changes to ONNX Light Viewer, newest first.
 0.4.0 (unreleased)
 ------------------
 
-- Use the prebuilt onnx-light 0.2.12 and onnx-light-cpu 0.2.12 C++ releases by default; neither SDK is compiled.
+- Use the prebuilt onnx-light 0.2.13 and onnx-light-cpu 0.2.13 C++ releases by default; neither SDK is compiled.
 - Restore release packaging by aligning VS Code type definitions with the minimum supported version and preventing independent Dependabot updates.
 - Launch with `start.sh --version VERSION` to use matching prebuilt GitHub C++ SDK releases without compiling either SDK.
 - Open truncated operator attribute values in full from the **Op** panel, with a copy button.
