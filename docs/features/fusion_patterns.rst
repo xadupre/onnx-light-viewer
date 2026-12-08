@@ -191,6 +191,9 @@ clears it. Reports are not saved into ONNX files.
 
 In **Rewritings → Global Rewriting**, choose ``IdentityRemoval``,
 ``RepeatedLayer`` or ``PartitionGroup`` and click **Apply**.
+For ``RepeatedLayer`` and ``PartitionGroup``, check **Only annotate nodes** to
+show the detected groups as outlines without extracting local functions.
+Annotations can be undone and saved with rewritings just like partitions.
 An initializer-only change can have no root operators to highlight.
 
 Each native optimization or applied pass is one **Unfuse** operation.

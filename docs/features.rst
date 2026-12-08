@@ -521,6 +521,10 @@ Open **Rewritings → Global Rewriting**, choose ``RepeatedLayer`` or
 matched regions with model-local function calls. Click a node's **Function**
 link to inspect its body.
 
+Check **Only annotate nodes** before applying to keep the original operators
+and see how they are grouped. The viewer uses the node metadata to draw
+group outlines instead of replacing the regions with local function calls.
+
 .. figure:: _static/feature-model-partition.png
    :alt: Qwen3-0.6B partitioned with RepeatedLayer, showing Layer_MatMul_0 function calls and the applied rewriting steps.
    :width: 100%

@@ -2,10 +2,19 @@
 
 Notable changes to ONNX Light Viewer, newest first.
 
-0.4.0 (unreleased)
+0.4.1 (unreleased)
 ------------------
 
 - Use the prebuilt onnx-light 0.2.13 and onnx-light-cpu 0.2.13 C++ releases by default; neither SDK is compiled.
+- Avoid overlapping tensor labels in dense graphs ([#16](https://github.com/xadupre/onnx-light-viewer/pull/16)).
+- Make rewriting steps easier to read and compare with side-by-side graphs ([#12](https://github.com/xadupre/onnx-light-viewer/pull/12)).
+- Show repeated-layer and partition group outlines on the graph ([#15](https://github.com/xadupre/onnx-light-viewer/pull/15)).
+
+0.4.0 (2026-12-07)
+------------------
+
+- Add **Only annotate nodes** to **Rewritings → Global Rewriting** to outline `RepeatedLayer` and `PartitionGroup` regions without extracting local functions.
+- Use the prebuilt onnx-light 0.2.12 and onnx-light-cpu 0.2.12 C++ releases by default; neither SDK is compiled.
 - Restore release packaging by aligning VS Code type definitions with the minimum supported version and preventing independent Dependabot updates.
 - Launch with `start.sh --version VERSION` to use matching prebuilt GitHub C++ SDK releases without compiling either SDK.
 - Open truncated operator attribute values in full from the **Op** panel, with a copy button.

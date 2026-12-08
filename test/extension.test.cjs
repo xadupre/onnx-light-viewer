@@ -7110,6 +7110,54 @@ test("Partition validates its pattern and records native rewritings that undo an
   assert.equal(extension.errors.length, errorCount);
 });
 
+test("Global Rewriting can annotate PartitionGroup nodes without extracting functions", async (t) => {
+  const { loadModel } = require("../dist/graph");
+  const extension = await openExtension(undefined, undefined, true);
+  t.after(() => extension.dispose());
+  const source = require.resolve("../examples/optimization.onnx");
+  await extension.openFile(source);
+  const graph = () =>
+    extension.messages.findLast(({ type }) => type === "graph").graph;
+  const original = graph();
+  const baseline = loadModel(await readFile(source), "optimization.onnx");
+  const request = { type: "partition-model", pattern: "PartitionGroup" };
+  await extension.receive({ ...request, annotate: "true", requestId: 10 });
+  assert.equal(extension.messages.at(-1).type, "fusion-error");
+  assert.match(extension.messages.at(-1).error, /boolean annotation/);
+  assert.deepEqual(graph(), original);
+
+  await extension.receive({ ...request, annotate: true, requestId: 11 });
+  const info = extension.messages.at(-1);
+  assert.equal(info.type, "fusion-info", info.error);
+  assert.equal(info.changed, true);
+  assert.deepEqual(info.functions, baseline.modelFunctionDescriptors());
+  const annotated = graph();
+  assert.ok(annotated.nodes.some((node) => node.partitionGroup));
+  assert.deepEqual(
+    annotated.nodes.map(({ opType }) => opType),
+    original.nodes.map(({ opType }) => opType),
+  );
+
+  const directory = await mkdtemp(path.join(tmpdir(), "viewer-annotations-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const destination = path.join(directory, "annotated.onnx");
+  await extension.receive({
+    type: "save",
+    location: destination,
+    overwrite: false,
+    includeRewritings: true,
+  });
+  const saved = loadModel(await readFile(destination), "annotated.onnx");
+  const [name] = saved.rewritingState().names;
+  assert.ok(name);
+  assert.deepEqual(
+    (await saved.applyRewritingScenario(name, true)).graph().nodes,
+    annotated.nodes,
+  );
+  await extension.receive({ type: "undo-fusion" });
+  assert.deepEqual(graph(), original);
+});
+
 test("Rewritings removes identities introduced by patterns and keeps replayable undo and save steps", async (t) => {
   const { loadModel } = require("../dist/graph");
   const extension = await openExtension("fusion.onnx", undefined, true);
