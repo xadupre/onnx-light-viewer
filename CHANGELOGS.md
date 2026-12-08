@@ -2,7 +2,14 @@
 
 Notable changes to ONNX Light Viewer, newest first.
 
-0.4.0 (unreleased)
+0.4.1 (unreleased)
+------------------
+
+- Avoid overlapping tensor labels in dense graphs ([#16](https://github.com/xadupre/onnx-light-viewer/pull/16)).
+- Make rewriting steps easier to read and compare with side-by-side graphs ([#12](https://github.com/xadupre/onnx-light-viewer/pull/12)).
+- Show repeated-layer and partition group outlines on the graph ([#15](https://github.com/xadupre/onnx-light-viewer/pull/15)).
+
+0.4.0 (2026-12-07)
 ------------------
 
 - Use the prebuilt onnx-light 0.2.12 and onnx-light-cpu 0.2.12 C++ releases by default; neither SDK is compiled.
