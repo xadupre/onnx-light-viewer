@@ -15120,6 +15120,78 @@ test("layer blocks show exact name scopes by default, follow drags and reset wit
   assert.equal(halos().length, 0);
 });
 
+test("group sources keep distinct colors and spaced outlines for identical memberships", (t) => {
+  const { document, window, load, pointer } = openViewer(t);
+  const model = chainGraph();
+  for (const node of model.nodes.slice(0, 2)) {
+    node.nameScopes = "['model.layers.0']";
+    node.repeatedLayer = "family=0;occurrence=0";
+    node.partitionGroup = "group=0";
+  }
+  load(model);
+  const outlines = [...document.querySelectorAll(".layer-block")];
+  assert.equal(outlines.length, 3);
+  const colors = outlines.map(
+    (outline) => window.getComputedStyle(outline).color,
+  );
+  assert.equal(new Set(colors).size, 3);
+  const geometry = (outline) =>
+    ["x", "y", "width", "height"].map((key) =>
+      Number(outline.getAttribute(key)),
+    );
+  const initial = outlines.map(geometry);
+  for (let index = 1; index < outlines.length; index++) {
+    const [x, y, width, height] = initial[index - 1];
+    assert.deepEqual(initial[index], [x - 12, y - 12, width + 24, height + 24]);
+  }
+  for (const [index, outline] of outlines.entries()) {
+    const legend = document.querySelector(
+      `fieldset[data-source="${outline.dataset.source}"] legend`,
+    );
+    assert.equal(window.getComputedStyle(legend).color, colors[index]);
+    outline.dispatchEvent(
+      new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+    );
+    assert.equal(window.getComputedStyle(outline).color, colors[index]);
+    assert.equal(window.getComputedStyle(outline).stroke, "currentcolor");
+    for (const halo of document.querySelectorAll(".layer-block-halo")) {
+      assert.equal(window.getComputedStyle(halo).color, colors[index]);
+      assert.equal(window.getComputedStyle(halo).stroke, "currentcolor");
+    }
+  }
+  const before = nodePositions(document);
+  pointer(
+    document.querySelector('.graph-node[data-id="node-0"]'),
+    "pointerdown",
+    before[0].x,
+    before[0].y,
+  );
+  pointer(
+    document.getElementById("graph"),
+    "pointerup",
+    before[0].x - 40,
+    before[0].y - 30,
+  );
+  for (const [index, outline] of outlines.entries()) {
+    assert.ok(
+      Math.abs(Number(outline.getAttribute("x")) - (initial[index][0] - 40)) <
+        1e-9,
+    );
+    assert.ok(
+      Math.abs(Number(outline.getAttribute("y")) - (initial[index][1] - 30)) <
+        1e-9,
+    );
+  }
+  const partitionGeometry = geometry(outlines[2]);
+  document.querySelector('legend input[data-source="repeatedLayer"]').click();
+  assert.deepEqual(
+    geometry(
+      document.querySelector('.layer-block[data-source="partitionGroup"]'),
+    ),
+    partitionGeometry,
+  );
+});
+
 test("group tags can be selected individually and by source with overlapping nodes", (t) => {
   const { document, window, load } = openViewer(t);
   const model = chainGraph();

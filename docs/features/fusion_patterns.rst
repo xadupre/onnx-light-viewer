@@ -193,6 +193,7 @@ In **Rewritings → Global Rewriting**, choose ``IdentityRemoval``,
 ``RepeatedLayer`` or ``PartitionGroup`` and click **Apply**.
 For ``RepeatedLayer`` and ``PartitionGroup``, check **Only annotate nodes** to
 show the detected groups as outlines without extracting local functions.
+Annotate with both patterns, in either order, to keep both sets of tags.
 Annotations can be undone and saved with rewritings just like partitions.
 An initializer-only change can have no root operators to highlight.
 

@@ -104,6 +104,9 @@ Graph navigation buttons are stacked in the bottom-left corner in paired rows:
   to clear it. Outlines and halos keep their screen width while zooming, remain
   visible in overview and virtualized graphs, and follow moved nodes.
   Exact scope names separate ``model.layers.0`` from ``decoder.layers.0``.
+  ``RepeatedLayer`` and ``PartitionGroup`` annotations add their own outlines:
+  layers are mint, repeated layers blue and partition groups purple, each
+  drawn further from its nodes so all three stay visible together.
 * **Refresh positions** restores the hierarchical layout and fits the view,
   resetting manual moves while preserving inferred shapes and selection.
   Resizing the editor preserves node positions and zoom.

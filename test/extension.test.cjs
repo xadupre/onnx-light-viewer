@@ -7158,6 +7158,42 @@ test("Global Rewriting can annotate PartitionGroup nodes without extracting func
   assert.deepEqual(graph(), original);
 });
 
+test("Global Rewriting keeps earlier RepeatedLayer and PartitionGroup annotations", async (t) => {
+  const extension = await openExtension(undefined, undefined, true);
+  t.after(() => extension.dispose());
+  await extension.openFile(require.resolve("../media/tiny-llm.onnx"));
+  const graph = () =>
+    extension.messages.findLast(({ type }) => type === "graph").graph;
+  const tags = () =>
+    graph().nodes.map(({ repeatedLayer, partitionGroup }) => ({
+      repeatedLayer,
+      partitionGroup,
+    }));
+  const annotate = async (pattern, requestId) => {
+    await extension.receive({
+      type: "partition-model",
+      pattern,
+      annotate: true,
+      requestId,
+    });
+    const info = extension.messages.at(-1);
+    assert.equal(info.type, "fusion-info", info.error);
+  };
+  await annotate("PartitionGroup", 20);
+  const partitioned = tags();
+  assert.ok(partitioned.some(({ partitionGroup }) => partitionGroup));
+  assert.ok(partitioned.every(({ repeatedLayer }) => !repeatedLayer));
+  await annotate("RepeatedLayer", 21);
+  const both = tags();
+  assert.ok(both.some(({ repeatedLayer }) => repeatedLayer));
+  assert.deepEqual(
+    both.map(({ partitionGroup }) => partitionGroup),
+    partitioned.map(({ partitionGroup }) => partitionGroup),
+  );
+  await annotate("PartitionGroup", 22);
+  assert.deepEqual(tags(), both);
+});
+
 test("Rewritings removes identities introduced by patterns and keeps replayable undo and save steps", async (t) => {
   const { loadModel } = require("../dist/graph");
   const extension = await openExtension("fusion.onnx", undefined, true);

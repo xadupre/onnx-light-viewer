@@ -15,9 +15,9 @@ function createLayerBlocks({ byId, element, isBusy }) {
   let available = new Map();
   const excluded = new Set();
   const sources = [
-    ["nameScopes", "Layers"],
-    ["repeatedLayer", "RepeatedLayer"],
-    ["partitionGroup", "PartitionGroup"],
+    ["nameScopes", "Layers", 18],
+    ["repeatedLayer", "RepeatedLayer", 30],
+    ["partitionGroup", "PartitionGroup", 42],
   ];
 
   function memberships(node, source) {
@@ -50,6 +50,7 @@ function createLayerBlocks({ byId, element, isBusy }) {
       const halo = element("rect", {
         class: "layer-block-halo",
         "data-id": view.id,
+        "data-source": active.source,
         rx: 14,
       });
       return { view, halo };
@@ -72,10 +73,10 @@ function createLayerBlocks({ byId, element, isBusy }) {
         bottom = Math.max(bottom, position.y + halfHeight);
       }
       for (const [key, value] of Object.entries({
-        x: left - 18,
-        y: top - 18,
-        width: right - left + 36,
-        height: bottom - top + 36,
+        x: left - block.padding,
+        y: top - block.padding,
+        width: right - left + block.padding * 2,
+        height: bottom - top + block.padding * 2,
       }))
         block.outline.setAttribute(key, value);
     }
@@ -94,11 +95,11 @@ function createLayerBlocks({ byId, element, isBusy }) {
   function render(views) {
     available = new Map();
     for (const view of views) {
-      for (const [source] of sources) {
+      for (const [source, , padding] of sources) {
         for (const name of memberships(view.node, source)) {
           const key = JSON.stringify([source, name]);
           if (!available.has(key))
-            available.set(key, { name, source, views: [] });
+            available.set(key, { name, source, padding, views: [] });
           available.get(key).views.push(view);
         }
       }
@@ -110,6 +111,7 @@ function createLayerBlocks({ byId, element, isBusy }) {
       );
       if (!entries.length) continue;
       const section = document.createElement("fieldset");
+      section.dataset.source = source;
       const legend = document.createElement("legend");
       const allLabel = document.createElement("label");
       const all = document.createElement("input");
@@ -173,7 +175,7 @@ function createLayerBlocks({ byId, element, isBusy }) {
         tabindex: "0",
         "aria-label": `Highlight ${sources.find(([source]) => source === block.source)[1]}: ${block.name} (${block.views.length} nodes)`,
         "aria-pressed": "false",
-        rx: 18,
+        rx: block.padding,
       });
       const title = element("title", {});
       title.textContent = outline.getAttribute("aria-label");
