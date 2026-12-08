@@ -796,9 +796,24 @@ body.resizing-sidebar {
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
+.layer-block,
+.layer-block-halo,
+#layer-tag-options fieldset {
+  color: var(--mint);
+}
+.layer-block[data-source="repeatedLayer"],
+.layer-block-halo[data-source="repeatedLayer"],
+#layer-tag-options fieldset[data-source="repeatedLayer"] {
+  color: #9cc9ff;
+}
+.layer-block[data-source="partitionGroup"],
+.layer-block-halo[data-source="partitionGroup"],
+#layer-tag-options fieldset[data-source="partitionGroup"] {
+  color: #e5a0f5;
+}
 .layer-block {
   fill: none;
-  stroke: var(--mint);
+  stroke: currentColor;
   stroke-width: 3;
   stroke-dasharray: 8 6;
   vector-effect: non-scaling-stroke;
@@ -808,11 +823,11 @@ body.resizing-sidebar {
 .layer-block:hover,
 .layer-block:focus-visible,
 .layer-block[aria-pressed="true"] {
-  stroke: #ffd166;
+  stroke-width: 5;
 }
 .layer-block-halo {
   fill: none;
-  stroke: #ffd166;
+  stroke: currentColor;
   stroke-opacity: 0.5;
   stroke-width: 7;
   vector-effect: non-scaling-stroke;
@@ -1101,6 +1116,12 @@ li > .tensor-info {
   align-items: center;
   gap: 4px;
   overflow-wrap: anywhere;
+}
+#layer-tag-options legend label::before {
+  content: "";
+  width: 18px;
+  border-top: 3px dashed currentColor;
+  flex-shrink: 0;
 }
 #layer-tag-options input {
   flex-shrink: 0;

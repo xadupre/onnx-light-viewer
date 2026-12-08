@@ -9,6 +9,7 @@ Notable changes to ONNX Light Viewer, newest first.
 - Avoid overlapping tensor labels in dense graphs ([#16](https://github.com/xadupre/onnx-light-viewer/pull/16)).
 - Make rewriting steps easier to read and compare with side-by-side graphs ([#12](https://github.com/xadupre/onnx-light-viewer/pull/12)).
 - Show repeated-layer and partition group outlines on the graph ([#15](https://github.com/xadupre/onnx-light-viewer/pull/15)).
+- Give layer, repeated-layer and partition group outlines distinct colors and spacing so all can be shown together.
 
 0.4.0 (2026-12-07)
 ------------------
