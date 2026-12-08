@@ -1189,6 +1189,7 @@ function createFusionPanel({
       byId("fusion-diagnostics").open = true;
   }
   byId("fuse-pattern").addEventListener("click", () => {
+    if (globalRewritingRequest !== undefined) return;
     if (!byId("fusion-panel").hidden) {
       clearDiagnostic();
       fusionRequest++;
@@ -1219,6 +1220,7 @@ function createFusionPanel({
     });
   });
   byId("optimize-model").addEventListener("click", () => {
+    if (globalRewritingRequest !== undefined) return;
     const panel = byId("optimization-panel");
     panel.hidden = !panel.hidden;
     byId("optimize-model").setAttribute("aria-expanded", String(!panel.hidden));
