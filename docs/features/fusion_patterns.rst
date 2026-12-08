@@ -184,12 +184,12 @@ Unfuse restores the preceding snapshot's report; applying another rewrite
 clears it. Reports are not saved into ONNX files.
 
 .. figure:: ../_static/optimization-passes.svg
-   :alt: Optimize runs selected patterns, while Rewritings applies a selected global operation. Both change the in-memory model and can be undone.
+   :alt: Optimize runs selected patterns, while Global Transformations applies a selected global operation. Both change the in-memory model and can be undone.
    :width: 800px
 
    Global optimization and individual rewriting operations are separate actions.
 
-In **Rewritings → Global Rewriting**, choose ``IdentityRemoval``,
+In **Global Transformations**, choose ``IdentityRemoval``,
 ``RepeatedLayer`` or ``PartitionGroup`` and click **Apply**.
 For ``RepeatedLayer`` and ``PartitionGroup``, check **Only annotate nodes** to
 show the detected groups as outlines without extracting local functions.

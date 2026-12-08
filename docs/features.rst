@@ -516,7 +516,7 @@ See :doc:`features/fusion_patterns`.
 Model partitioning
 ^^^^^^^^^^^^^^^^^^
 
-Open **Rewritings → Global Rewriting**, choose ``RepeatedLayer`` or
+Open **Global Transformations**, choose ``RepeatedLayer`` or
 ``PartitionGroup`` under **Operation**, then click **Apply**. The SDK replaces
 matched regions with model-local function calls. Click a node's **Function**
 link to inspect its body.

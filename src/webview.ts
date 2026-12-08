@@ -463,6 +463,17 @@ export function webviewHtml(
               <p id="optimization-rewriting-status" role="status"></p>
             </section>
           </section>
+          <button id="global-rewriting" class="icon-button" disabled aria-expanded="false" aria-controls="global-rewriting-panel">Global Transformations${fusionHourglass}</button>
+          <section id="global-rewriting-panel" class="inspector-panel" aria-labelledby="global-rewriting-title" hidden>
+            <h2 id="global-rewriting-title" class="eyebrow panel-title">Global Transformations${fusionHourglass}</h2>
+            <div class="fusion-picker">
+              <div class="form-grid"><label for="global-rewriting-operation">Operation</label><select id="global-rewriting-operation" disabled><option value="IdentityRemoval">IdentityRemoval</option><optgroup label="Partition"><option value="RepeatedLayer">RepeatedLayer</option><option value="PartitionGroup">PartitionGroup</option></optgroup></select></div>
+              <label id="global-rewriting-annotate-field" hidden><input id="global-rewriting-annotate" type="checkbox" disabled> Only annotate nodes</label>
+              <p>Apply the selected operation to the graph and add its rewriting steps. Use Unfuse in Rewritings to undo; save a copy to keep changes.</p>
+              <div class="fusion-selection-controls"><button id="apply-global-rewriting" class="primary" disabled>Apply</button></div>
+              <p id="global-rewriting-status" role="status"></p>
+            </div>
+          </section>
           <button id="fuse-pattern" class="icon-button" disabled title="Show rewriting steps and add native patterns" aria-expanded="false" aria-controls="fusion-panel">Rewritings${fusionHourglass}</button>
           <section id="fusion-panel" class="inspector-panel" aria-labelledby="fusion-title" hidden>
             <h2 id="fusion-title" class="eyebrow panel-title">Rewritings${fusionHourglass}</h2>
@@ -471,7 +482,6 @@ export function webviewHtml(
               <button id="unfuse-last" disabled>Unfuse Last</button>
               <button id="refuse-next" disabled>Refuse Next</button>
               <button id="append-new" disabled>Append New</button>
-              <button id="global-rewriting" disabled aria-expanded="false" aria-controls="global-rewriting-panel">Global Rewriting</button>
               <button id="change-versions" disabled aria-expanded="false" aria-controls="versions-panel">Change versions</button>
               <button id="show-comparison" disabled title="Compare the current model with another model" aria-expanded="false" aria-controls="comparison-panel">Compare</button>
               <button id="record-working-rewriting" disabled>Create rewriting</button>
@@ -500,13 +510,6 @@ export function webviewHtml(
                 <button id="compare-more" hidden>Show more steps</button>
                 <div id="compare-declarations"></div>
               </div>
-            </section>
-            <section id="global-rewriting-panel" class="fusion-picker" aria-labelledby="global-rewriting-title" hidden>
-              <h3 id="global-rewriting-title">Global Rewriting</h3>
-              <div class="form-grid"><label for="global-rewriting-operation">Operation</label><select id="global-rewriting-operation"><option value="IdentityRemoval">IdentityRemoval</option><optgroup label="Partition"><option value="RepeatedLayer">RepeatedLayer</option><option value="PartitionGroup">PartitionGroup</option></optgroup></select></div>
-              <label id="global-rewriting-annotate-field" hidden><input id="global-rewriting-annotate" type="checkbox" disabled> Only annotate nodes</label>
-              <p>Apply the selected operation to the graph and add its rewriting steps. Use Unfuse to undo; save a copy to keep changes.</p>
-              <div class="fusion-selection-controls"><button id="apply-global-rewriting" class="primary" disabled>Apply</button></div>
             </section>
             <div id="working-rewriting-name-field" class="form-grid" hidden><label for="working-rewriting-name">New rewriting name</label><input id="working-rewriting-name" type="text" autocomplete="off"></div>
             <fieldset id="fusion-pattern-group" disabled aria-label="Native pattern groups"><legend>Select pattern groups</legend></fieldset>
