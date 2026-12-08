@@ -112,7 +112,7 @@ Open ``examples/quantized-4bit.onnx`` or ``examples/quantized-8bit.onnx`` and se
 **Dequantize** to inspect portable INT4/INT8 weight layouts. The 4-bit example
 uses an inline declaration; the 8-bit example uses a model-scoped type reference.
 These are onnx-light extensions, not standard ONNX or GGUF storage formats.
-With onnx-light 0.2.12 Python bindings and their dependencies available, regenerate
+With onnx-light 0.2.13 Python bindings and their dependencies available, regenerate
 both examples from the repository root:
 
 .. code-block:: sh

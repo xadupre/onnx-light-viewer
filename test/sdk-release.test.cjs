@@ -11,6 +11,7 @@ const path = require("node:path");
 const { test } = require("node:test");
 
 test("GitHub release metadata selects the requested asset and requires its SHA256", (t) => {
+  const tag = "fixture-release";
   const root = path.resolve(__dirname, "..");
   mkdirSync(path.join(root, "build"), { recursive: true });
   const directory = mkdtempSync(path.join(root, "build", "release-metadata-"));
@@ -23,7 +24,7 @@ test("GitHub release metadata selects the requested asset and requires its SHA25
     [
       'include("$ENV{SDK_RELEASE_HELPER}")',
       'file(READ "$ENV{SDK_RELEASE_METADATA}" metadata)',
-      'onnx_light_viewer_release_asset_sha256("onnx-light" "0.2.12" "sdk.tar.gz" "${metadata}" sha256)',
+      `onnx_light_viewer_release_asset_sha256("fixture-sdk" "${tag}" "sdk.tar.gz" "\${metadata}" sha256)`,
       'file(WRITE "$ENV{SDK_RELEASE_RESULT}" "${sha256}")',
       "",
     ].join("\n"),
@@ -46,7 +47,7 @@ test("GitHub release metadata selects the requested asset and requires its SHA25
   };
   const digest = "a".repeat(64);
   const valid = run({
-    tag_name: "0.2.12",
+    tag_name: tag,
     assets: [
       { name: "other.tar.gz", digest: `sha256:${"b".repeat(64)}` },
       { name: "sdk.tar.gz", digest: `sha256:${digest}` },
@@ -57,16 +58,19 @@ test("GitHub release metadata selects the requested asset and requires its SHA25
   assert.equal(readFileSync(resultFile, "utf8"), digest);
 
   for (const [release, error] of [
-    [{ tag_name: "0.2.11", assets: [] }, /Invalid GitHub release metadata/],
-    [{ tag_name: "0.2.12", assets: [] }, /does not contain sdk\.tar\.gz/],
     [
-      { tag_name: "0.2.12", assets: [{ name: "sdk.tar.gz", digest: null }] },
-      /no valid SHA256\s+digest/,
+      { tag_name: "other-release", assets: [] },
+      /Invalid GitHub release metadata/,
+    ],
+    [{ tag_name: tag, assets: [] }, /does not contain sdk\.tar\.gz/],
+    [
+      { tag_name: tag, assets: [{ name: "sdk.tar.gz", digest: null }] },
+      /no valid SHA256 digest/,
     ],
   ]) {
     const result = run(release);
     assert.ifError(result.error);
     assert.notEqual(result.status, 0);
-    assert.match(result.stderr, error);
+    assert.match(result.stderr.replace(/\s+/g, " "), error);
   }
 });
