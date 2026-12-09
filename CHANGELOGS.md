@@ -2,7 +2,12 @@
 
 Notable changes to ONNX Light Viewer, newest first.
 
-0.4.1 (unreleased)
+0.4.2 (unreleased)
+------------------
+
+- Bump the extension version to 0.4.2.
+
+0.4.1 (2026-12-08)
 ------------------
 
 - Use the prebuilt onnx-light 0.2.13 and onnx-light-cpu 0.2.13 C++ releases by default; neither SDK is compiled ([#21](https://github.com/xadupre/onnx-light-viewer/pull/21)).
