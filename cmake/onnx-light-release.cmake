@@ -33,6 +33,29 @@ function(onnx_light_viewer_release_asset_sha256 repository version asset metadat
 endfunction()
 
 function(onnx_light_viewer_release_sha256 repository version asset output)
+  if(version STREQUAL "0.2.13")
+    set(_pinned_assets
+      "onnx-light/onnx-light-cpp-linux-aarch64.tar.gz=148e5dd9502e964f01ad7ae124e0e5de36de6d66b47c6e1d63e9241de647897f"
+      "onnx-light/onnx-light-cpp-linux-x86_64.tar.gz=a4c43a24fae90af9559a64eb8b937b8091f8bfbddf06b1fa95a90def8026a53e"
+      "onnx-light/onnx-light-cpp-macos-universal2.tar.gz=273347284d65b15c495cbb1d6539ae4b5ff12b3c19b9600fc42952febec607f8"
+      "onnx-light/onnx-light-cpp-windows-AMD64.zip=1d021c75e9354380b44084bd14ccc75f3e639c290da6301166a93391bfc7fdea"
+      "onnx-light/onnx-light-cpp-windows-ARM64.zip=1b3caf1f39b60c58baa7d20fb3117618cdd47900efe900b482e089263c638b3a"
+      "onnx-light-cpu/onnx-light-cpu-cpp-linux-aarch64.tar.gz=1e968f86d199e6135e182bba042cb3302a47e9df3e98363c49d5c70620fd83f3"
+      "onnx-light-cpu/onnx-light-cpu-cpp-linux-x86_64.tar.gz=9ebd26b0051bbf083d6e76bb4271786801c55447f70832716f66dd8c5a0c7cf7"
+      "onnx-light-cpu/onnx-light-cpu-cpp-macos-universal2.tar.gz=f79da0410340c3af14c2c58ad2b5920ec3bf8ded4d5e5465abd69584b184f6df"
+      "onnx-light-cpu/onnx-light-cpu-cpp-windows-AMD64.zip=7859d4e886689a68b780b2d9fb9ea917a041551ed02b875bb7eac3081f7c4169"
+      "onnx-light-cpu/onnx-light-cpu-cpp-windows-ARM64.zip=03f4c6f441f20323d876679b7954be45b3ea4bb933be7106aeba2e847b77a259")
+    foreach(_entry IN LISTS _pinned_assets)
+      string(REPLACE "=" ";" _parts "${_entry}")
+      list(GET _parts 0 _pinned_asset)
+      if(_pinned_asset STREQUAL "${repository}/${asset}")
+        list(GET _parts 1 _sha256)
+        set(${output} "${_sha256}" PARENT_SCOPE)
+        return()
+      endif()
+    endforeach()
+  endif()
+
   string(REPLACE "-" "_" _repository_key "${repository}")
   string(TOUPPER "${_repository_key}" _repository_key)
   set(_key_var "ONNX_LIGHT_VIEWER_${_repository_key}_RELEASE_KEY")

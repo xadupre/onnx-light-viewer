@@ -41,7 +41,9 @@ The same selection can be used for a manual build with
 ``./start.sh`` without options, ``./install.sh`` without ``--local``, and
 ``npm run compile`` without an SDK selection use the versions pinned in
 ``CMakeLists.txt`` for CI and release builds: the prebuilt onnx-light and
-onnx-light-cpu C++ releases.
+onnx-light-cpu C++ releases. Their archive digests are pinned in
+``cmake/onnx-light-release.cmake``, avoiding a GitHub API request for these
+versions. Update the digests from both releases when changing the default SDK.
 The binding must match the extension host's OS and architecture, including Linux
 for Remote WSL.
 
