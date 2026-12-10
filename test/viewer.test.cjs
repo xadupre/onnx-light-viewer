@@ -8544,7 +8544,7 @@ test("renders report details safely and closes the report immediately on navigat
   );
 });
 
-test("Global Rewriting exposes identity removal and partitions outside the pattern selectors", (t) => {
+test("Global Transformations applies identity removal and partitions independently of Rewritings", (t) => {
   const { document, window, messages, load } = openViewer(t);
   const global = document.getElementById("global-rewriting");
   assert.equal(global.disabled, true);
@@ -8585,7 +8585,7 @@ test("Global Rewriting exposes identity removal and partitions outside the patte
   assert.deepEqual(Array.from(messages.at(-1).patterns), [
     "TransposeTranspose",
   ]);
-  const clearBusy = () =>
+  const fail = () =>
     window.dispatchEvent(
       new window.MessageEvent("message", {
         data: {
@@ -8595,14 +8595,16 @@ test("Global Rewriting exposes identity removal and partitions outside the patte
         },
       }),
     );
-  clearBusy();
+  fail();
   const picker = document.getElementById("global-rewriting-operation");
   const panel = document.getElementById("global-rewriting-panel");
   const annotate = document.getElementById("global-rewriting-annotate");
-  assert.equal(
-    panel.closest("#fusion-panel"),
-    document.getElementById("fusion-panel"),
-  );
+  const rewritings = document.getElementById("fusion-panel");
+  const status = document.getElementById("global-rewriting-status");
+  assert.match(global.textContent, /Global Transformations/);
+  assert.equal(global.parentElement.id, "graph-panels");
+  assert.equal(global.nextElementSibling, panel);
+  assert.equal(rewritings.contains(panel), false);
   assert.equal(document.getElementById("global-rewriting-dialog"), null);
   assert.deepEqual(
     Array.from(picker.options, (option) => option.value),
@@ -8611,6 +8613,7 @@ test("Global Rewriting exposes identity removal and partitions outside the patte
   const requestCount = messages.length;
   global.click();
   assert.equal(panel.hidden, false);
+  assert.equal(rewritings.hidden, true);
   assert.equal(global.getAttribute("aria-expanded"), "true");
   global.click();
   assert.equal(panel.hidden, true);
@@ -8650,13 +8653,15 @@ test("Global Rewriting exposes identity removal and partitions outside the patte
     assert.equal(messages.at(-1).annotate, expectedAnnotation);
     assert.equal(annotate.disabled, true);
     assert.equal(global.disabled, true);
-    clearBusy();
+    fail();
+    assert.match(status.textContent, /Global transformation failed: Stopped/);
     assert.equal(picker.disabled, false);
     assert.equal(annotate.disabled, false);
   }
   load(demoGraph);
-  assert.equal(panel.hidden, false);
-  assert.equal(global.getAttribute("aria-expanded"), "true");
+  assert.equal(panel.hidden, true);
+  assert.equal(global.getAttribute("aria-expanded"), "false");
+  assert.equal(status.textContent, "");
 });
 
 test("uses the same filtered priority picker for Rewritings and Optimize without changing selections", (t) => {

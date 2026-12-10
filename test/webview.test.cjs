@@ -143,7 +143,6 @@ test("rewritings separates sections and steps without affecting other panels", (
   for (const id of [
     "rewriting-actions",
     "comparison-panel",
-    "global-rewriting-panel",
     "fusion-pattern-group",
   ]) {
     const section = document.getElementById(id);
@@ -171,6 +170,173 @@ test("rewritings separates sections and steps without affecting other panels", (
     false,
   );
 });
+
+test("global transformations keep their completion in the originating panel", (t) => {
+  const dom = new JSDOM(
+    webviewHtml((name) => name, "test-source", "test-nonce"),
+    { runScripts: "outside-only" },
+  );
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  for (const script of ["rewriting-impact.js", "fusion-panel.js"])
+    window.eval(readFileSync(require.resolve(`../media/${script}`), "utf8"));
+  const byId = (id) => window.document.getElementById(id);
+  const graph = { nodes: [] };
+  const requests = [];
+  const revealed = [];
+  const controller = window.createFusionPanel({
+    byId,
+    canFuse: () => true,
+    canSelectRewriting: () => true,
+    selectedNodes: () => [],
+    selectedNode: () => undefined,
+    fit: () => {},
+    revealPanel: (panel) => revealed.push(panel.id),
+    requestAction: (type, _label, params) => requests.push({ type, ...params }),
+  });
+  const toggle = byId("global-rewriting");
+  const panel = byId("global-rewriting-panel");
+  const apply = byId("apply-global-rewriting");
+  const status = byId("global-rewriting-status");
+  assert.equal(toggle.disabled, true);
+  controller.reset(graph);
+  controller.setEnabled(true, true);
+  toggle.click();
+  assert.equal(panel.hidden, false);
+  assert.equal(requests.length, 0);
+  apply.click();
+  assert.equal(requests.at(-1).type, "remove-identities");
+  assert.match(status.textContent, /Removing Identity nodes/);
+  assert.equal(apply.disabled, true);
+  const { requestId } = requests.at(-1);
+  const result = {
+    type: "fusion-info",
+    requestId,
+    operation: "IdentityRemoval",
+    changed: false,
+    patterns: [],
+  };
+  controller.reset(graph, requestId);
+  controller.handleMessage(result);
+  assert.equal(revealed.at(-1), panel.id);
+  assert.equal(panel.hidden, false);
+  assert.equal(toggle.getAttribute("aria-expanded"), "true");
+  assert.equal(byId("fusion-panel").hidden, true);
+  assert.match(status.textContent, /IdentityRemoval: no changes/);
+  assert.equal(apply.disabled, false);
+
+  const operation = byId("global-rewriting-operation");
+  operation.value = "PartitionGroup";
+  operation.dispatchEvent(new window.Event("change"));
+  assert.equal(byId("global-rewriting-annotate-field").hidden, false);
+  byId("global-rewriting-annotate").click();
+  apply.click();
+  const partition = requests.at(-1);
+  assert.equal(partition.type, "partition-model");
+  assert.equal(partition.pattern, "PartitionGroup");
+  assert.equal(partition.annotate, true);
+  controller.handleMessage({
+    type: "fusion-error",
+    requestId: partition.requestId,
+    error: "Stopped",
+  });
+  assert.match(status.textContent, /Global transformation failed: Stopped/);
+  assert.equal(apply.disabled, false);
+
+  controller.reset(graph);
+  controller.handleMessage(result);
+  assert.equal(panel.hidden, true);
+  assert.equal(status.textContent, "");
+});
+
+for (const initiallyOpen of [false, true]) {
+  for (const succeeds of [false, true]) {
+    test(`global transformations protect ${initiallyOpen ? "open" : "closed"} disclosures until ${succeeds ? "completion" : "failure"}`, (t) => {
+      const dom = new JSDOM(
+        webviewHtml((name) => name, "test-source", "test-nonce"),
+        { runScripts: "outside-only" },
+      );
+      t.after(() => dom.window.close());
+      const { window } = dom;
+      for (const script of ["rewriting-impact.js", "fusion-panel.js"])
+        window.eval(
+          readFileSync(require.resolve(`../media/${script}`), "utf8"),
+        );
+      const byId = (id) => window.document.getElementById(id);
+      const graph = { nodes: [] };
+      const messages = [];
+      const controller = window.createFusionPanel({
+        byId,
+        canFuse: () => true,
+        canSelectRewriting: () => true,
+        selectedNodes: () => [],
+        selectedNode: () => undefined,
+        fit: () => {},
+        revealPanel: () => {},
+        postMessage: (message) => messages.push(message),
+        requestAction: (type, _label, params) =>
+          messages.push({ type, ...params }),
+      });
+      controller.reset(graph);
+      controller.setEnabled(true, true);
+      for (const [toggle, panel] of [
+        ["fuse-pattern", "fusion-panel"],
+        ["optimize-model", "optimization-panel"],
+      ]) {
+        byId(panel).hidden = !initiallyOpen;
+        byId(toggle).setAttribute("aria-expanded", String(initiallyOpen));
+      }
+      byId("global-rewriting").click();
+      byId("apply-global-rewriting").click();
+      const request = messages.at(-1);
+      assert.equal(request.type, "remove-identities");
+      const checkDisclosures = () => {
+        const count = messages.length;
+        for (const [toggle, panel] of [
+          ["fuse-pattern", "fusion-panel"],
+          ["optimize-model", "optimization-panel"],
+        ]) {
+          const hidden = byId(panel).hidden;
+          const expanded = byId(toggle).getAttribute("aria-expanded");
+          assert.equal(byId(toggle).disabled, false);
+          byId(toggle).click();
+          assert.equal(byId(panel).hidden, hidden);
+          assert.equal(byId(toggle).getAttribute("aria-expanded"), expanded);
+        }
+        assert.equal(messages.length, count);
+      };
+      checkDisclosures();
+      if (succeeds) {
+        controller.reset(graph, request.requestId);
+        checkDisclosures();
+        controller.handleMessage({
+          type: "fusion-info",
+          requestId: request.requestId,
+          operation: "IdentityRemoval",
+          changed: false,
+          patterns: [],
+        });
+        assert.match(byId("global-rewriting-status").textContent, /no changes/);
+      } else {
+        controller.handleMessage({
+          type: "fusion-error",
+          requestId: request.requestId,
+          error: "Stopped",
+        });
+        assert.match(byId("global-rewriting-status").textContent, /Stopped/);
+      }
+      assert.equal(byId("apply-global-rewriting").disabled, false);
+      for (const [toggle, panel] of [
+        ["fuse-pattern", "fusion-panel"],
+        ["optimize-model", "optimization-panel"],
+      ]) {
+        const hidden = byId(panel).hidden;
+        byId(toggle).click();
+        assert.equal(byId(panel).hidden, !hidden);
+      }
+    });
+  }
+}
 
 for (const initialTab of ["model", "logs"]) {
   test(`keeps controls and model header compact when opening ${initialTab}`, (t) => {
@@ -233,6 +399,7 @@ for (const initialTab of ["model", "logs"]) {
         "show-symbolic",
         "export-model",
         "optimize-model",
+        "global-rewriting",
         "fuse-pattern",
       ],
     );

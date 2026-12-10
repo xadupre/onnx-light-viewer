@@ -7251,7 +7251,7 @@ test("Rewritings removes identities introduced by patterns and keeps replayable 
   await flush();
   assert.equal(graph().file.fusionCount, 0);
   assert.match(
-    document.getElementById("fusion-status").textContent,
+    document.getElementById("global-rewriting-status").textContent,
     /no changes/,
   );
   await appendPair();
@@ -7262,7 +7262,7 @@ test("Rewritings removes identities introduced by patterns and keeps replayable 
   assert.deepEqual(graph().graph, outputIdentity);
   assert.equal(graph().file.fusionCount, 1);
   assert.match(
-    document.getElementById("fusion-status").textContent,
+    document.getElementById("global-rewriting-status").textContent,
     /no changes/,
   );
   await extension.openFile(require.resolve("../examples/optimization.onnx"));
@@ -7293,7 +7293,7 @@ test("Rewritings removes identities introduced by patterns and keeps replayable 
   assert.equal(graph().file.fusionCount, 2);
   assert.deepEqual(graph().graph, cleaned);
   assert.match(
-    document.getElementById("fusion-status").textContent,
+    document.getElementById("global-rewriting-status").textContent,
     /no changes/,
   );
   document.getElementById("unfuse-last").click();
@@ -7381,7 +7381,6 @@ test("Rewritings exposes its actions, appends one match and refuses one next ste
       "Unfuse Last",
       "Refuse Next",
       "Append New",
-      "Global Rewriting",
       "Change versions",
       "Compare",
       "Create rewriting",
@@ -7404,7 +7403,6 @@ test("Rewritings exposes its actions, appends one match and refuses one next ste
       "Unfuse Last",
       "Refuse Next",
       "Append New",
-      "Global Rewriting",
       "Change versions",
       "Compare",
       "Create rewriting",

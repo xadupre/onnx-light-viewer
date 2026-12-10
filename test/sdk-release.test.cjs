@@ -11,33 +11,89 @@ const {
 const path = require("node:path");
 const { test } = require("node:test");
 
-test("the default SDK releases resolve all archive hashes without querying GitHub", (t) => {
+test("pinned SDK releases use the published digests without querying GitHub", (t) => {
   const root = path.resolve(__dirname, "..");
-  const cmake = readFileSync(path.join(root, "CMakeLists.txt"), "utf8");
-  const version = cmake.match(/set\(_sdk_release "(\d+\.\d+\.\d+)"\)/)?.[1];
-  assert.ok(version);
-  const platforms = [
-    ...cmake.matchAll(/set\(_asset "onnx-light-cpp-([^"]+)"\)/g),
-  ].map(([, platform]) => platform);
-  assert.ok(platforms.length);
+  assert.match(
+    readFileSync(path.join(root, "CMakeLists.txt"), "utf8"),
+    /set\(_sdk_release "0\.2\.13"\)/,
+  );
   mkdirSync(path.join(root, "build"), { recursive: true });
   const directory = mkdtempSync(path.join(root, "build", "release-pins-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const script = path.join(directory, "check-pins.cmake");
-  const repos = ["onnx-light", "onnx-light-cpu"];
+  const assets = [
+    [
+      "onnx-light",
+      "linux-aarch64.tar.gz",
+      "148e5dd9502e964f01ad7ae124e0e5de36de6d66b47c6e1d63e9241de647897f",
+    ],
+    [
+      "onnx-light",
+      "linux-x86_64.tar.gz",
+      "a4c43a24fae90af9559a64eb8b937b8091f8bfbddf06b1fa95a90def8026a53e",
+    ],
+    [
+      "onnx-light",
+      "macos-universal2.tar.gz",
+      "273347284d65b15c495cbb1d6539ae4b5ff12b3c19b9600fc42952febec607f8",
+    ],
+    [
+      "onnx-light",
+      "windows-AMD64.zip",
+      "1d021c75e9354380b44084bd14ccc75f3e639c290da6301166a93391bfc7fdea",
+    ],
+    [
+      "onnx-light",
+      "windows-ARM64.zip",
+      "1b3caf1f39b60c58baa7d20fb3117618cdd47900efe900b482e089263c638b3a",
+    ],
+    [
+      "onnx-light-cpu",
+      "linux-aarch64.tar.gz",
+      "1e968f86d199e6135e182bba042cb3302a47e9df3e98363c49d5c70620fd83f3",
+    ],
+    [
+      "onnx-light-cpu",
+      "linux-x86_64.tar.gz",
+      "9ebd26b0051bbf083d6e76bb4271786801c55447f70832716f66dd8c5a0c7cf7",
+    ],
+    [
+      "onnx-light-cpu",
+      "macos-universal2.tar.gz",
+      "f79da0410340c3af14c2c58ad2b5920ec3bf8ded4d5e5465abd69584b184f6df",
+    ],
+    [
+      "onnx-light-cpu",
+      "windows-AMD64.zip",
+      "7859d4e886689a68b780b2d9fb9ea917a041551ed02b875bb7eac3081f7c4169",
+    ],
+    [
+      "onnx-light-cpu",
+      "windows-ARM64.zip",
+      "03f4c6f441f20323d876679b7954be45b3ea4bb933be7106aeba2e847b77a259",
+    ],
+  ];
   writeFileSync(
     script,
     [
       'include("$ENV{SDK_RELEASE_HELPER}")',
-      ...repos.flatMap((repo) =>
-        platforms.flatMap((platform) => [
-          `onnx_light_viewer_release_sha256("${repo}" "${version}" "${repo}-cpp-${platform}" hash)`,
-          'string(LENGTH "${hash}" length)',
-          'if(NOT hash MATCHES "^[0-9a-f]+$" OR NOT length EQUAL 64)',
-          `  message(FATAL_ERROR "Invalid digest for ${repo} ${platform}")`,
-          "endif()",
-        ]),
-      ),
+      ...assets.flatMap(([repository, platform, digest]) => [
+        `onnx_light_viewer_release_sha256("${repository}" "0.2.13" "${repository}-cpp-${platform}" actual)`,
+        `if(NOT actual STREQUAL "${digest}")`,
+        `  message(FATAL_ERROR "Unexpected digest for ${repository} ${platform}")`,
+        "endif()",
+      ]),
+      'set(ONNX_LIGHT_VIEWER_ONNX_LIGHT_RELEASE_KEY "other/onnx-light-cpp-linux-x86_64.tar.gz")',
+      'set(ONNX_LIGHT_VIEWER_ONNX_LIGHT_RELEASE_SHA256 "cached-digest")',
+      'onnx_light_viewer_release_sha256("onnx-light" "other" "onnx-light-cpp-linux-x86_64.tar.gz" actual)',
+      'if(NOT actual STREQUAL "cached-digest")',
+      '  message(FATAL_ERROR "Other versions should use the existing cache")',
+      "endif()",
+      'set(ONNX_LIGHT_VIEWER_ONNX_LIGHT_RELEASE_KEY "0.2.13/other.tar.gz")',
+      'onnx_light_viewer_release_sha256("onnx-light" "0.2.13" "other.tar.gz" actual)',
+      'if(NOT actual STREQUAL "cached-digest")',
+      '  message(FATAL_ERROR "Other assets should use the existing cache")',
+      "endif()",
       "",
     ].join("\n"),
   );
@@ -51,11 +107,14 @@ test("the default SDK releases resolve all archive hashes without querying GitHu
   });
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  for (const repo of repos)
-    assert.equal(
-      existsSync(path.join(directory, `${repo}-release.json`)),
-      false,
-    );
+  assert.equal(
+    existsSync(path.join(directory, "onnx-light-release.json")),
+    false,
+  );
+  assert.equal(
+    existsSync(path.join(directory, "onnx-light-cpu-release.json")),
+    false,
+  );
 });
 
 test("GitHub release metadata selects the requested asset and requires its SHA256", (t) => {

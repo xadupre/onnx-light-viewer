@@ -634,12 +634,15 @@ a:focus-visible {
 }
 #fusion-panel[aria-busy="true"],
 #optimization-panel[aria-busy="true"],
+#global-rewriting-panel[aria-busy="true"],
 #fusion-panel[aria-busy="true"] button,
 #optimization-panel[aria-busy="true"] button,
+#global-rewriting-panel[aria-busy="true"] button,
 #selection-pattern-dialog[aria-busy="true"],
 #selection-pattern-dialog[aria-busy="true"] button,
 #fuse-pattern[aria-busy="true"],
 #optimize-model[aria-busy="true"],
+#global-rewriting[aria-busy="true"],
 #undo-fusion[aria-busy="true"] {
   cursor: wait;
 }

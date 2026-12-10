@@ -15,6 +15,7 @@ function createFusionPanel({
   let fusionGraph;
   let fusionRequest = 0;
   let fusionCompletion;
+  let globalRewritingRequest;
   let fusionPreview;
   let fusionBusy = false;
   let undoBusy = false;
@@ -66,6 +67,15 @@ function createFusionPanel({
     for (const id of ["change-versions", "versions-opset", "versions-ir"])
       byId(id).disabled = disabled;
     byId("apply-versions").disabled = disabled || !versionValues();
+  }
+  function globalRewritingControls(enabled) {
+    for (const id of [
+      "global-rewriting",
+      "global-rewriting-operation",
+      "global-rewriting-annotate",
+      "apply-global-rewriting",
+    ])
+      byId(id).disabled = fusionBusy || !enabled;
   }
   function canOpenSelectionPattern() {
     return canFuse() && !fusionBusy && selectedNodes().length > 0;
@@ -622,13 +632,7 @@ function createFusionPanel({
       busy ||
       !canFuse() ||
       !byId("fusion-pattern").querySelector("input[data-pattern]:checked");
-    for (const id of [
-      "global-rewriting",
-      "global-rewriting-operation",
-      "global-rewriting-annotate",
-      "apply-global-rewriting",
-    ])
-      byId(id).disabled = busy || !canFuse();
+    globalRewritingControls(canFuse());
     for (const button of byId("unfuse-history").querySelectorAll("button"))
       button.disabled = busy || button.dataset.nodeCount === "0";
     selectionPatternControls();
@@ -701,9 +705,11 @@ function createFusionPanel({
     for (const id of [
       "fusion-panel",
       "optimization-panel",
+      "global-rewriting-panel",
       "selection-pattern-dialog",
       "fuse-pattern",
       "optimize-model",
+      "global-rewriting",
     ])
       byId(id).setAttribute("aria-busy", String(busy));
     const patterns = byId("fusion-pattern");
@@ -1183,6 +1189,7 @@ function createFusionPanel({
       byId("fusion-diagnostics").open = true;
   }
   byId("fuse-pattern").addEventListener("click", () => {
+    if (globalRewritingRequest !== undefined) return;
     if (!byId("fusion-panel").hidden) {
       clearDiagnostic();
       fusionRequest++;
@@ -1213,6 +1220,7 @@ function createFusionPanel({
     });
   });
   byId("optimize-model").addEventListener("click", () => {
+    if (globalRewritingRequest !== undefined) return;
     const panel = byId("optimization-panel");
     panel.hidden = !panel.hidden;
     byId("optimize-model").setAttribute("aria-expanded", String(!panel.hidden));
@@ -1459,6 +1467,8 @@ function createFusionPanel({
       "aria-expanded",
       String(!panel.hidden),
     );
+    if (!panel.hidden) revealPanel(panel);
+    fit();
   });
   byId("change-versions").addEventListener("click", () => {
     if (byId("change-versions").disabled) return;
@@ -1499,19 +1509,18 @@ function createFusionPanel({
         ? "Annotate ONNX nodes"
         : "Partition ONNX model";
     clearFusionPreview();
-    fusionControls(
-      true,
-      identity
-        ? "Removing Identity nodes…"
-        : annotate
-          ? "Annotating nodes…"
-          : "Partitioning the graph…",
-    );
+    byId("global-rewriting-status").textContent = identity
+      ? "Removing Identity nodes…"
+      : annotate
+        ? "Annotating nodes…"
+        : "Partitioning the graph…";
+    fusionControls(true);
+    globalRewritingRequest = ++fusionRequest;
     requestAction(
       identity ? "remove-identities" : "partition-model",
       description,
       {
-        requestId: ++fusionRequest,
+        requestId: globalRewritingRequest,
         ...(identity ? {} : { pattern: operation, annotate }),
       },
     );
@@ -1798,6 +1807,17 @@ function createFusionPanel({
     ) {
       if (data.type === "fusion-patterns" && data.requestId !== fusionRequest)
         return true;
+      const globalRewrite =
+        globalRewritingRequest !== undefined &&
+        data.requestId === globalRewritingRequest;
+      const optimize =
+        data.type === "optimization-info" ||
+        (data.type === "rewriting-recorded" && !recordingFromRewritings);
+      const [panelId, toggleId] = globalRewrite
+        ? ["global-rewriting-panel", "global-rewriting"]
+        : optimize
+          ? ["optimization-panel", "optimize-model"]
+          : ["fusion-panel", "fuse-pattern"];
       if (data.type !== "fusion-patterns") {
         if (
           fusionCompletion === undefined ||
@@ -1806,14 +1826,9 @@ function createFusionPanel({
         )
           return true;
         fusionCompletion = undefined;
-        const optimize =
-          data.type === "optimization-info" ||
-          (data.type === "rewriting-recorded" && !recordingFromRewritings);
-        byId(optimize ? "optimization-panel" : "fusion-panel").hidden = false;
-        byId(optimize ? "optimize-model" : "fuse-pattern").setAttribute(
-          "aria-expanded",
-          "true",
-        );
+        globalRewritingRequest = undefined;
+        byId(panelId).hidden = false;
+        byId(toggleId).setAttribute("aria-expanded", "true");
       }
       showFusionCatalog(data);
       showOptimizationReport(data.optimizationReport);
@@ -1837,7 +1852,10 @@ function createFusionPanel({
       )
         selectionChanged();
       if (data.type !== "fusion-patterns") {
-        byId("fusion-status").textContent =
+        const status = byId(
+          globalRewrite ? "global-rewriting-status" : "fusion-status",
+        );
+        status.textContent =
           data.type === "versions-info"
             ? `${data.changed ? "Changed ONNX versions" : "ONNX versions unchanged"}: default-domain opset ${data.opset ?? "not imported"}, ir_version ${data.irVersion}.${data.changed ? " Native rewritings and undo history cleared. Save a copy to keep changes." : " Existing native undo history is retained."}`
             : data.type === "optimization-info"
@@ -1859,7 +1877,7 @@ function createFusionPanel({
                         ? `${data.operation}: applied ${data.count} rewriting steps. Use Unfuse to undo; save a copy to keep changes.`
                         : `${data.operation}: no changes.`
                       : `Applied ${data.count} fusion matches. Save a copy to keep changes.`;
-        if (data.notice) byId("fusion-status").textContent += ` ${data.notice}`;
+        if (data.notice) status.textContent += ` ${data.notice}`;
         if (data.type === "versions-info") {
           byId("versions-panel").hidden = false;
           byId("change-versions").setAttribute("aria-expanded", "true");
@@ -1867,14 +1885,7 @@ function createFusionPanel({
             byId("fusion-status").textContent;
         }
         updateScenario();
-        revealPanel(
-          byId(
-            data.type === "optimization-info" ||
-              (data.type === "rewriting-recorded" && !recordingFromRewritings)
-              ? "optimization-panel"
-              : "fusion-panel",
-          ),
-        );
+        revealPanel(byId(panelId));
         fit();
         if (data.type === "rewriting-info")
           focusScenarioStep(currentScenario()?.applied);
@@ -1924,6 +1935,13 @@ function createFusionPanel({
       }
     } else if (data?.type === "fusion-error") {
       if (data.requestId !== fusionRequest) return true;
+      if (data.requestId === globalRewritingRequest) {
+        globalRewritingRequest = undefined;
+        fusionControls(false);
+        byId("global-rewriting-status").textContent =
+          `Global transformation failed: ${data.error}`;
+        return true;
+      }
       byId("rewriting-scenario").value = rewritingState.selected ?? "";
       fusionControls(false, data.error);
       if (byId("selection-pattern-dialog").open)
@@ -1982,9 +2000,18 @@ function createFusionPanel({
     selectedStep = undefined;
     fusionCompletion =
       operationRequestId === fusionRequest ? operationRequestId : undefined;
+    const completingGlobalRewrite =
+      fusionCompletion !== undefined &&
+      fusionCompletion === globalRewritingRequest;
+    if (!completingGlobalRewrite) {
+      globalRewritingRequest = undefined;
+      byId("global-rewriting-panel").hidden = true;
+      byId("global-rewriting").setAttribute("aria-expanded", "false");
+      byId("global-rewriting-status").textContent = "";
+      byId("fusion-panel").hidden = true;
+      byId("fuse-pattern").setAttribute("aria-expanded", "false");
+    }
     fusionRequest++;
-    byId("fusion-panel").hidden = true;
-    byId("fuse-pattern").setAttribute("aria-expanded", "false");
     byId("optimization-panel").hidden = true;
     byId("optimize-model").setAttribute("aria-expanded", "false");
     clearFusionPreview();
@@ -2026,6 +2053,7 @@ function createFusionPanel({
   }
   function setEnabled(enabled, canCompare) {
     comparisonAvailable = canCompare;
+    globalRewritingControls(enabled);
     byId("fuse-pattern").disabled =
       undoBusy ||
       creatingPattern ||
