@@ -63,8 +63,7 @@ RunTensor DescribeTensor(const ol::TensorProto &proto, const rt::Tensor &tensor)
   if (!proto.SerializeToString(bytes))
     throw std::runtime_error("Could not serialize run tensor.");
   ol::ValueInfoProto metadata;
-  rt::FillValueInfo(tensor, metadata);
-  metadata.set_name(proto.name());
+  rt::FillValueInfo(proto.name(), tensor, metadata);
   const auto values = TinyTensorValues(proto, 33);
   return {std::string(proto.name()),
           ol::ProtoToString(metadata) +

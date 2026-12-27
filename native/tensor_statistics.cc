@@ -121,22 +121,22 @@ public:
                     }
                   }
                   if (attribute.name() == "value_float" && attribute.has_f()) {
-                    Compute(rt::Tensor::FromFloat(name_, {}, {attribute.f()}));
+                    Compute(rt::Tensor::FromFloat({}, {attribute.f()}));
                     return;
                   }
                   if (attribute.name() == "value_int" && attribute.has_i()) {
-                    Compute(rt::Tensor::FromInt64(name_, {}, {attribute.i()}));
+                    Compute(rt::Tensor::FromInt64({}, {attribute.i()}));
                     return;
                   }
                   if (attribute.name() == "value_floats") {
                     Compute(rt::Tensor::FromFloat(
-                        name_, {attribute.floats_size()},
+                        {attribute.floats_size()},
                         std::vector<float>(attribute.floats().begin(), attribute.floats().end())));
                     return;
                   }
                   if (attribute.name() == "value_ints") {
                     Compute(rt::Tensor::FromInt64(
-                        name_, {attribute.ints_size()},
+                        {attribute.ints_size()},
                         std::vector<int64_t>(attribute.ints().begin(), attribute.ints().end())));
                     return;
                   }
