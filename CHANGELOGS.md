@@ -6,6 +6,7 @@ Notable changes to ONNX Light Viewer, newest first.
 ------------------
 
 - Bump the extension version to 0.4.2.
+- Use onnx-light 0.3.0 and onnx-light-cpu 0.3.0 by default.
 
 0.4.1 (2026-12-08)
 ------------------

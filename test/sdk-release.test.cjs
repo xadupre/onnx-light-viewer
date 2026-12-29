@@ -15,7 +15,7 @@ test("pinned SDK releases use the published digests without querying GitHub", (t
   const root = path.resolve(__dirname, "..");
   assert.match(
     readFileSync(path.join(root, "CMakeLists.txt"), "utf8"),
-    /set\(_sdk_release "0\.2\.13"\)/,
+    /set\(_sdk_release "0\.3\.0"\)/,
   );
   mkdirSync(path.join(root, "build"), { recursive: true });
   const directory = mkdtempSync(path.join(root, "build", "release-pins-"));
@@ -25,52 +25,52 @@ test("pinned SDK releases use the published digests without querying GitHub", (t
     [
       "onnx-light",
       "linux-aarch64.tar.gz",
-      "148e5dd9502e964f01ad7ae124e0e5de36de6d66b47c6e1d63e9241de647897f",
+      "9ef1cdfe353f62ede0cecdef77c9177764a1493dde710f5a9a00fd8f0e8c1a99",
     ],
     [
       "onnx-light",
       "linux-x86_64.tar.gz",
-      "a4c43a24fae90af9559a64eb8b937b8091f8bfbddf06b1fa95a90def8026a53e",
+      "4a22a1a95260526cef6132266e3d36bed28ae5f9effb9362c8caae3aa9d2beb2",
     ],
     [
       "onnx-light",
       "macos-universal2.tar.gz",
-      "273347284d65b15c495cbb1d6539ae4b5ff12b3c19b9600fc42952febec607f8",
+      "74435d215127a40501cfe9c29efdc54210291a44cc96f747ddd3d05bdfcbca41",
     ],
     [
       "onnx-light",
       "windows-AMD64.zip",
-      "1d021c75e9354380b44084bd14ccc75f3e639c290da6301166a93391bfc7fdea",
+      "80f15d3d88cb590eaa855b46deb72bd236f6b9d9c1c4f57c6b0a3a5e07b2c030",
     ],
     [
       "onnx-light",
       "windows-ARM64.zip",
-      "1b3caf1f39b60c58baa7d20fb3117618cdd47900efe900b482e089263c638b3a",
+      "3f9ec1f7e32ea09663ff9d6d9fa9698074a63eea2937b1d056d83ddd8819cac5",
     ],
     [
       "onnx-light-cpu",
       "linux-aarch64.tar.gz",
-      "1e968f86d199e6135e182bba042cb3302a47e9df3e98363c49d5c70620fd83f3",
+      "bee61eb751a42f61b033538d1c45d167338b4c802c2d9ac84a8be37d535f9572",
     ],
     [
       "onnx-light-cpu",
       "linux-x86_64.tar.gz",
-      "9ebd26b0051bbf083d6e76bb4271786801c55447f70832716f66dd8c5a0c7cf7",
+      "ecb0ccf5d8269fbbc02344242dfe0cd827f41dfd47318968a5425b9c033fbff3",
     ],
     [
       "onnx-light-cpu",
       "macos-universal2.tar.gz",
-      "f79da0410340c3af14c2c58ad2b5920ec3bf8ded4d5e5465abd69584b184f6df",
+      "4c2eb9500f9efb403d79de25a7fd5ef8cdf2265a7e0f88dcbd9aac4b1bfb7152",
     ],
     [
       "onnx-light-cpu",
       "windows-AMD64.zip",
-      "7859d4e886689a68b780b2d9fb9ea917a041551ed02b875bb7eac3081f7c4169",
+      "b7a4156655ae113982ee698c63c4197d5975c975f854faee8ff81f9a63cbc5a7",
     ],
     [
       "onnx-light-cpu",
       "windows-ARM64.zip",
-      "03f4c6f441f20323d876679b7954be45b3ea4bb933be7106aeba2e847b77a259",
+      "c04ea1f8da0698397ab730289fc132b6647a94665cc0d4077b3ee74a6220f1c3",
     ],
   ];
   writeFileSync(
@@ -78,7 +78,7 @@ test("pinned SDK releases use the published digests without querying GitHub", (t
     [
       'include("$ENV{SDK_RELEASE_HELPER}")',
       ...assets.flatMap(([repository, platform, digest]) => [
-        `onnx_light_viewer_release_sha256("${repository}" "0.2.13" "${repository}-cpp-${platform}" actual)`,
+        `onnx_light_viewer_release_sha256("${repository}" "0.3.0" "${repository}-cpp-${platform}" actual)`,
         `if(NOT actual STREQUAL "${digest}")`,
         `  message(FATAL_ERROR "Unexpected digest for ${repository} ${platform}")`,
         "endif()",
@@ -89,8 +89,8 @@ test("pinned SDK releases use the published digests without querying GitHub", (t
       'if(NOT actual STREQUAL "cached-digest")',
       '  message(FATAL_ERROR "Other versions should use the existing cache")',
       "endif()",
-      'set(ONNX_LIGHT_VIEWER_ONNX_LIGHT_RELEASE_KEY "0.2.13/other.tar.gz")',
-      'onnx_light_viewer_release_sha256("onnx-light" "0.2.13" "other.tar.gz" actual)',
+      'set(ONNX_LIGHT_VIEWER_ONNX_LIGHT_RELEASE_KEY "0.3.0/other.tar.gz")',
+      'onnx_light_viewer_release_sha256("onnx-light" "0.3.0" "other.tar.gz" actual)',
       'if(NOT actual STREQUAL "cached-digest")',
       '  message(FATAL_ERROR "Other assets should use the existing cache")',
       "endif()",

@@ -1070,6 +1070,7 @@ test("native CPU support supplies custom shapes and memory estimates before patt
     [
       "MicrosoftBiasGelu",
       "MicrosoftCDist",
+      "MicrosoftFusedMatMul",
       "MicrosoftGroupQueryAttention",
       "MicrosoftLinearAttention",
       "MicrosoftMatMulNBitsBias",
@@ -1194,16 +1195,12 @@ test("native memory estimates concretize symbolic inputs without editing the mod
     profile.events.map((event) => event.memory.after_bytes),
   );
   assert.ok(
-    profile.events[1].decisions.some(
-      (decision) =>
-        decision.action === "inplace" &&
-        decision.input === "hidden" &&
-        decision.output === "reshaped" &&
-        decision.kind === "equal",
+    profile.events.every((event) =>
+      event.decisions.every((decision) => decision.action !== "inplace"),
     ),
   );
   assert.ok(
-    profile.events[1].decisions.some(
+    profile.events[2].decisions.some(
       (decision) => decision.action === "release" && decision.name === "hidden",
     ),
   );
@@ -5246,7 +5243,7 @@ test("optimization shares large initializer and Constant payloads across snapsho
             assert.deepEqual(recorded.graph(), optimized.graph());
             assert.equal(matched.matches.length, 3);
             optimized.verify();
-            assert.equal(optimized.optimizationReport().rewrites, 2);
+            assert.equal(optimized.optimizationReport().rewrites, ${JSON.stringify(storage === "Constant" ? 3 : 2)});
             const lazy = await loadModelFile(${JSON.stringify(file)}, "large");
             const lazyOptimized = await lazy.optimize(["TransposeTranspose"], "Optimize");
             global.gc();
@@ -8953,7 +8950,8 @@ test("analyzes constants, tags and last-use releases without reading weights or 
   assert.equal(metadata.nodes[3].tag, "shape");
   assert.deepEqual(metadata.nodes[1].releaseAfter, ["constant"]);
   assert.deepEqual(metadata.nodes[1].lastUse, ["bias"]);
-  assert.deepEqual(metadata.nodes[2].lastUse, ["input"]);
+  assert.deepEqual(metadata.nodes[2].lastUse, []);
+  assert.deepEqual(metadata.nodes[5].lastUse, ["input"]);
   assert.deepEqual(metadata.nodes[3].releaseAfter, ["dimensions"]);
   assert.deepEqual(metadata.nodes[4].releaseAfter, ["unused"]);
   assert.deepEqual(metadata.nodes[5].releaseAfter, [

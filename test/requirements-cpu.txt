@@ -1,2 +1,2 @@
---find-links https://github.com/xadupre/onnx-light-cpu/releases/expanded_assets/0.2.13
-onnx-light-cpu==0.2.13
+--find-links https://github.com/xadupre/onnx-light-cpu/releases/expanded_assets/0.3.0
+onnx-light-cpu==0.3.0

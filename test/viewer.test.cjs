@@ -15856,11 +15856,11 @@ test("Fit drops initial label extents when refreshed tensor descriptions shrink"
 test("draws native in-place decisions behind operator contents and clears stale estimates", async (t) => {
   const { document, window, load, messages, pointer } = openViewer(t);
   const model = loadModel(
-    readFileSync(require.resolve("./models/inference.onnx")),
-    "inference.onnx",
+    readFileSync(require.resolve("./models/fusion.onnx")),
+    "fusion.onnx",
   );
   const graph = model.graph();
-  const profile = await model.memoryProfile({ "symbol:N": 2 });
+  const profile = await model.memoryProfile({});
   load(graph);
   const send = (data) =>
     window.dispatchEvent(new window.MessageEvent("message", { data }));
