@@ -363,7 +363,7 @@ export function panAtZoom(
 }
 
 export interface RenderOptions {
-  /** Enable drag-to-pan and wheel zoom (default: true). */
+  /** Enable drag/arrow-key pan and wheel/+/- zoom (default: true). */
   interactive?: boolean;
   onNodeClick?: (node: GraphNode, event: MouseEvent | KeyboardEvent) => void;
 }
@@ -388,7 +388,8 @@ export function renderSvg(
     class: "onnx-graph-viewer",
     width: "100%",
     height: "100%",
-    role: options.onNodeClick ? "group" : "img",
+    role:
+      options.onNodeClick || options.interactive !== false ? "group" : "img",
     "aria-label": graph.name || "ONNX graph",
     "font-family": "system-ui, sans-serif",
   });
@@ -493,29 +494,68 @@ export function renderSvg(
     svg.style.touchAction = "none";
     let drag:
       { id: number; start: Point; pan: Point; scale: Point } | undefined;
+    const zoomAt = (anchor: Point, zoomIn: boolean) => {
+      const next = Math.min(
+        32,
+        Math.max(0.25, zoom * (zoomIn ? 1.15 : 1 / 1.15)),
+      );
+      panAtZoom(pan, camera, anchor, 1 - zoom / next);
+      zoom = next;
+      redraw();
+    };
     svg.addEventListener(
       "wheel",
       (event) => {
         const rect = svg.getBoundingClientRect();
         if (!event.deltaY || !rect.width || !rect.height) return;
         event.preventDefault();
-        const next = Math.min(
-          32,
-          Math.max(0.25, zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15)),
+        zoomAt(
+          {
+            x:
+              camera.x +
+              ((event.clientX - rect.left) * camera.width) / rect.width,
+            y:
+              camera.y +
+              ((event.clientY - rect.top) * camera.height) / rect.height,
+          },
+          event.deltaY < 0,
         );
-        const anchor = {
-          x:
-            camera.x +
-            ((event.clientX - rect.left) * camera.width) / rect.width,
-          y:
-            camera.y +
-            ((event.clientY - rect.top) * camera.height) / rect.height,
-        };
-        panAtZoom(pan, camera, anchor, 1 - zoom / next);
-        zoom = next;
-        redraw();
       },
       { passive: false, signal },
+    );
+    svg.setAttribute("tabindex", "0");
+    svg.setAttribute(
+      "aria-keyshortcuts",
+      "+ - 0 ArrowUp ArrowDown ArrowLeft ArrowRight",
+    );
+    const panSteps: Record<string, Point> = {
+      ArrowLeft: { x: -1, y: 0 },
+      ArrowRight: { x: 1, y: 0 },
+      ArrowUp: { x: 0, y: -1 },
+      ArrowDown: { x: 0, y: 1 },
+    };
+    svg.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        const step = panSteps[event.key];
+        if (step) {
+          pan.x += step.x * camera.width * 0.1;
+          pan.y += step.y * camera.height * 0.1;
+          redraw();
+        } else if (event.key === "+" || event.key === "=" || event.key === "-")
+          zoomAt(
+            {
+              x: camera.x + camera.width / 2,
+              y: camera.y + camera.height / 2,
+            },
+            event.key !== "-",
+          );
+        else if (event.key === "0") resetView();
+        else return;
+        event.preventDefault();
+      },
+      { signal },
     );
     svg.addEventListener(
       "pointerdown",
@@ -556,7 +596,14 @@ export function renderSvg(
     };
     svg.addEventListener("pointerup", endDrag, { signal });
     svg.addEventListener("pointercancel", endDrag, { signal });
-    svg.addEventListener("lostpointercapture", endDrag, { signal });
+    svg.addEventListener(
+      "lostpointercapture",
+      (event) => {
+        // Implicit touch capture on a node bubbles here when it moves to the SVG.
+        if (event.target === svg) endDrag(event);
+      },
+      { signal },
+    );
     svg.addEventListener(
       "pointerleave",
       (event) => {

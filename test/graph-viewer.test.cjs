@@ -63,6 +63,65 @@ test("the plain HTML example renders and supports selection, pan and zoom", asyn
   assert.ok(box()[0] < zoomed[0]);
   document.getElementById("reset").click();
   assert.deepEqual(box(), fitted);
+
+  // Touch capture lost by a node must not end the SVG drag.
+  pointer("pointerdown", 250);
+  pointer("pointermove", 300);
+  node.dispatchEvent(
+    new window.PointerEvent("lostpointercapture", {
+      bubbles: true,
+      pointerId: 1,
+    }),
+  );
+  pointer("pointermove", 350);
+  assert.ok(box()[0] < fitted[0] - 50 * (fitted[2] / 500) * 1.5);
+  svg.dispatchEvent(
+    new window.PointerEvent("lostpointercapture", { pointerId: 1 }),
+  );
+  const released = box();
+  pointer("pointermove", 400);
+  assert.deepEqual(box(), released);
+});
+
+test("the standalone SVG supports keyboard zoom, pan and reset", async (t) => {
+  const dom = await JSDOM.fromFile(example, {
+    resources: "usable",
+    runScripts: "dangerously",
+    beforeParse(window) {
+      window.structuredClone = structuredClone;
+    },
+  });
+  const { window } = dom;
+  t.after(() => window.close());
+  if (window.document.readyState !== "complete") await once(window, "load");
+  const svg = window.document.querySelector("#graph svg");
+  assert.equal(svg.getAttribute("tabindex"), "0");
+  svg.getBoundingClientRect = () => new window.DOMRect(0, 0, 500, 650);
+  window.document.getElementById("reset").click();
+  const box = () => svg.getAttribute("viewBox").split(" ").map(Number);
+  const key = (k) => {
+    const event = new window.KeyboardEvent("keydown", {
+      key: k,
+      bubbles: true,
+      cancelable: true,
+    });
+    svg.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const fitted = box();
+  assert.ok(key("+"));
+  const zoomed = box();
+  assert.ok(zoomed[2] < fitted[2]);
+  assert.equal(zoomed[0] + zoomed[2] / 2, fitted[0] + fitted[2] / 2);
+  assert.ok(key("ArrowRight"));
+  assert.ok(box()[0] > zoomed[0]);
+  assert.ok(key("ArrowUp"));
+  assert.ok(box()[1] < zoomed[1]);
+  assert.ok(key("0"));
+  assert.deepEqual(box(), fitted);
+  assert.ok(key("-"));
+  assert.ok(box()[2] > fitted[2]);
+  assert.equal(key("a"), false);
 });
 
 test("ESM exposes complete routes and accepts custom node sizes without a DOM", async (t) => {

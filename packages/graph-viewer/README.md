@@ -23,7 +23,9 @@ function showGraph(container: HTMLElement, graph: Graph) {
 }
 ```
 
-Wheel to zoom and drag to pan. Pass `{ interactive: false }` to disable both.
+Wheel to zoom and drag to pan. With the graph focused, `+`/`-` zoom, arrow keys
+pan and `0` resets the view; Enter or Space activates a focused node. Pass
+`{ interactive: false }` to disable zoom and pan.
 `layout()` also works without a DOM: it returns positions, graph I/O positions,
 per-input bends, and bounds. `nodePortPositions()` gives operator port anchors;
 `graphConnections()` enumerates connected tensors, including direct routes, and
