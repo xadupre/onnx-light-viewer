@@ -5,6 +5,10 @@ src/**
 test/**
 docs/**
 examples/**
+packages/**
+node_modules/@xadupre/onnx-graph-viewer/**
+node_modules/@dagrejs/**
+media/vendor/dagre.min.js*
 tsconfig.json
 .prettierignore
 .gitignore

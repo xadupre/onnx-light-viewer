@@ -164,7 +164,8 @@ See :doc:`design` for the component responsibilities, native ownership rules,
 graph contracts and webview message protocol.
 
 * ``src/extension.ts``: VS Code integration and model opening.
-* ``src/graph.ts``: graph types and the typed native entry point.
+* ``src/graph.ts``: the typed native entry point.
 * ``native/``: native entry points, model ownership, I/O, snapshots and algorithms.
-* ``media/viewer.js`` and ``media/viewer.css``: graph rendering and layout.
+* ``packages/graph-viewer/``: the shared graph contract, layout and SVG renderer.
+* ``media/viewer.js`` and ``media/viewer.css``: VS Code graph interactions and styling.
 * ``media/logo.svg``: extension logo.

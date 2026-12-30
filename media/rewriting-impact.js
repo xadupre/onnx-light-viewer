@@ -1,4 +1,4 @@
-/* global sugiyamaLayout, graphPortOffset */
+/* global OnnxGraphViewer */
 function createRewritingImpact(byId) {
   const dialog = byId("rewriting-impact-dialog");
   const graphs = byId("rewriting-impact-graphs");
@@ -62,7 +62,7 @@ function createRewritingImpact(byId) {
         outputs: [name],
         initializer: true,
       })),
-    ].map((node, id) => ({ ...node, id }));
+    ].map((node, id) => ({ ...node, id: String(id) }));
     if (!vertices.length) {
       section.append(text("p", "No recorded operators or named initializers."));
       return section;
@@ -77,9 +77,10 @@ function createRewritingImpact(byId) {
         },
       ]),
     );
-    const { positions, portRoutes, producers, outputOffsets } = sugiyamaLayout(
+    const { layout, graphPortOffset } = OnnxGraphViewer;
+    const { positions, portRoutes, producers, outputOffsets } = layout(
       { nodes: vertices, inputs: [], outputs: [] },
-      sizes,
+      { nodeSizes: sizes },
     );
     const svgElement = (tag, attributes, value) => {
       const element = document.createElementNS(

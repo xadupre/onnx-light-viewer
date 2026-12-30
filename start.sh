@@ -83,7 +83,8 @@ if [[ -z "$CODE" ]]; then
 fi
 
 if [[ ! -d node_modules || ! -f node_modules/cmake-js/bin/cmake-js ||
-      ! -f node_modules/node-addon-api/napi.h ]]; then
+      ! -f node_modules/node-addon-api/napi.h || ! -d node_modules/esbuild ||
+      ! -d node_modules/@xadupre/onnx-graph-viewer ]]; then
     npm ci --cache "$ROOT/build/npm-cache"
 fi
 npm run compile

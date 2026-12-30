@@ -1,29 +1,26 @@
 const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
 const { test } = require("node:test");
-const { runInNewContext } = require("node:vm");
 
 const {
-  sugiyamaLayout,
+  layout: layoutGraph,
   layeredGraphLayout,
   shortenGraphRoutes,
   routeGraphPorts,
   graphPathSegments,
   flattenGraphPath,
-} = runInNewContext(
-  `${readFileSync(require.resolve("../media/graph-layout.js"), "utf8")}\n({ sugiyamaLayout, layeredGraphLayout, shortenGraphRoutes, routeGraphPorts, graphPathSegments, flattenGraphPath });`,
-  { dagre: require("@dagrejs/dagre") },
-);
+} = require("@xadupre/onnx-graph-viewer");
 
 function layout(nodes, inputs = [], outputs = []) {
-  return sugiyamaLayout(
+  return layoutGraph(
     { nodes, inputs, outputs },
-    new Map(
-      nodes.map((node) => [
-        node.id,
-        { width: node.width ?? 140, height: node.height ?? 88 },
-      ]),
-    ),
+    {
+      nodeSizes: new Map(
+        nodes.map((node) => [
+          node.id,
+          { width: node.width ?? 140, height: node.height ?? 88 },
+        ]),
+      ),
+    },
   );
 }
 

@@ -1,9 +1,25 @@
 /* global acquireVsCodeApi, createSidebar, createFilePanels, createInspector,
           createMetadataPanel, createFusionPanel, createComparisonPanel, createSettingsPanel, createExportPanel,
-          createMemoryPanel, createRunPanel, createTensorListPanel, createTensorStatisticsPanel, sugiyamaLayout, graphPathSegments,
-          flattenGraphPath, graphPointDistance, graphPortOffset, graphSpatialIndex, createLayerBlocks */
+          createMemoryPanel, createRunPanel, createTensorListPanel, createTensorStatisticsPanel,
+          OnnxGraphViewer, createLayerBlocks */
 const vscode = acquireVsCodeApi();
-const svgNS = "http://www.w3.org/2000/svg";
+const {
+  connectionPath,
+  connectionPoints,
+  createGraphPort,
+  createNodeShape,
+  createSvgElement,
+  fitViewBox,
+  flattenGraphPath,
+  graphPointDistance,
+  graphPortOffset,
+  graphSpatialIndex,
+  layout: layoutGraph,
+  panAtZoom,
+  renderGraphScene,
+  svgLabel: label,
+} = OnnxGraphViewer;
+const element = createSvgElement.bind(null, document);
 const byId = (id) => document.getElementById(id);
 const svg = byId("graph");
 const layerBlocks = createLayerBlocks({
@@ -928,25 +944,6 @@ function renderStatistics(graph, files) {
       ? fileRows
       : [["Source", "No source file available", "Unavailable"]],
   );
-}
-
-function element(tag, attributes, text) {
-  const node = document.createElementNS(svgNS, tag);
-  for (const [name, value] of Object.entries(attributes)) {
-    node.setAttribute(name, String(value));
-  }
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-function label(parent, x, y, text, className, anchor = "middle") {
-  const textNode = element(
-    "text",
-    { x, y, class: className, "text-anchor": anchor },
-    text,
-  );
-  parent.append(textNode);
-  return textNode;
 }
 
 // Wrap the row in one tspan so the visible text stays the label's first child.
@@ -2196,17 +2193,9 @@ function fit() {
     readableZoom();
     return;
   }
-  const scale =
-    Math.max(bounds.width / viewport.width, bounds.height / viewport.height) /
-    zoom;
-  const width = viewport.width * scale;
-  const height = viewport.height * scale;
-  camera = {
-    x: bounds.x + (bounds.width - width) / 2 + pan.x,
-    y: bounds.y + (bounds.height - height) / 2 + pan.y,
-    width,
-    height,
-  };
+  camera = fitViewBox(bounds, viewport, zoom, pan);
+  const { width, height } = camera;
+  const scale = width / viewport.width;
   svg.classList.toggle("overview", scale > 2);
   // A non-scaling outline can otherwise cover the fill of a distant node.
   svg.classList.toggle("distant", scale > 20);
@@ -2234,41 +2223,6 @@ function setZoomAreaMode(active) {
   zoomAreaMode = active;
   byId("zoom-area").setAttribute("aria-pressed", String(active));
   svg.classList.toggle("zoom-area", active);
-}
-
-function connectionPoints({
-  from,
-  to,
-  fromHeight,
-  toHeight,
-  fromOffset = 0,
-  toOffset = 0,
-  route,
-}) {
-  const start = { x: from.x + fromOffset, y: from.y + fromHeight };
-  const end = { x: to.x + toOffset, y: to.y - toHeight };
-  if (!route) return [start, end];
-  const span = route.to.y - toHeight - route.from.y - fromHeight;
-  return [
-    start,
-    ...route.points.map((point, index) => {
-      // Translate the whole route for group drags, blend offsets for one endpoint.
-      const fraction = span
-        ? (point.y - route.from.y - fromHeight) / span
-        : (index + 1) / (route.points.length + 1);
-      return {
-        x:
-          point.x +
-          (from.x - route.from.x) * (1 - fraction) +
-          (to.x - route.to.x) * fraction,
-        y:
-          point.y +
-          (from.y - route.from.y) * (1 - fraction) +
-          (to.y - route.to.y) * fraction,
-      };
-    }),
-    end,
-  ];
 }
 
 function connectionLabelPosition(connection) {
@@ -2483,24 +2437,6 @@ function connectionArrow(connection, points) {
   return `M${end.x},${end.y} L${x + halfX},${y - halfY} L${x - halfX},${y + halfY}Z`;
 }
 
-function connectionPath(connection, points = connectionPoints(connection)) {
-  if (connection.route) {
-    let path = `M${points[0].x},${points[0].y}`;
-    for (const segment of graphPathSegments(points, true)) {
-      const end = segment.at(-1);
-      if (segment.length === 2) path += ` L${end.x},${end.y}`;
-      else {
-        const control = segment[1];
-        path += ` Q${control.x},${control.y} ${end.x},${end.y}`;
-      }
-    }
-    return path;
-  }
-  const [start, end] = points;
-  const middle = (start.y + end.y) / 2;
-  return `M${start.x},${start.y} C${start.x},${middle} ${end.x},${middle} ${end.x},${end.y}`;
-}
-
 function drawOverview() {
   drawTaggedConnections("overview-edges", connections);
   const batches = {
@@ -2575,9 +2511,7 @@ function changeZoom(factor, anchor) {
   const previousZoom = zoom;
   zoom = Math.max(0.25, zoom * factor);
   if (anchor && camera) {
-    const ratio = 1 - previousZoom / zoom;
-    pan.x += (anchor.x - camera.x - camera.width / 2) * ratio;
-    pan.y += (anchor.y - camera.y - camera.height / 2) * ratio;
+    panAtZoom(pan, camera, anchor, 1 - previousZoom / zoom);
   }
   fit();
 }
@@ -2822,38 +2756,12 @@ function render(graph, metadata) {
   edges.replaceChildren();
   nodes.replaceChildren();
   const sizes = operatorSizes(graph.nodes);
-  const layout = sugiyamaLayout(graph, sizes);
-  const { producers, positions } = layout;
-  const outputOffset = (producer, name) =>
-    layout.outputOffsets.get(producer)?.get(name) ?? 0;
+  const layout = layoutGraph(graph, { nodeSizes: sizes });
   bounds = layout.bounds;
   layoutBounds = bounds;
-  const addPort = (name, index, output) => {
-    const position = (
-      output ? layout.outputPositions : layout.inputPositions
-    ).get(name);
+  const addPort = (name, index, output, position, size) => {
     const create = (position) => {
-      const group = element("g", {
-        class: `port${output ? " output" : ""}`,
-        "aria-label": `${output ? "Output" : "Input"}: ${name}`,
-      });
-      group.append(
-        element("title", {}, name),
-        element("rect", {
-          x: position.x - 60,
-          y: position.y - 26,
-          width: 120,
-          height: 52,
-          rx: 9,
-        }),
-      );
-      label(
-        group,
-        position.x,
-        position.y - 3,
-        shortName(name, 16),
-        "port-name",
-      );
+      const group = createGraphPort(document, position, name, output);
       tensorLabel(group, position.x, position.y + 15, name, 18);
       return group;
     };
@@ -2862,38 +2770,16 @@ function render(graph, metadata) {
       port: { name, output },
       create,
       position,
-      halfWidth: 60,
-      halfHeight: 26,
+      halfWidth: size.width / 2,
+      halfHeight: size.height / 2,
     });
     if (!virtualized) nodes.append(nodeViews.get(id).group);
-    return position;
   };
-  const inputPositions = new Map(
-    graph.inputs.map((name, index) => [name, addPort(name, index, false)]),
-  );
-  const connect = (
-    from,
-    to,
-    name,
-    fromHeight,
-    toHeight,
-    points,
-    fromOffset = 0,
-    toOffset = 0,
-  ) => {
-    if (!from || !to) return;
+  const connect = (edge) => {
+    const { from, to, name, fromHeight, toHeight } = edge;
     const connection = {
-      from,
-      to,
+      ...edge,
       nextEndpoint: from,
-      name,
-      fromHeight,
-      toHeight,
-      fromOffset,
-      toOffset,
-      route: points?.length
-        ? { points, from: { ...from }, to: { ...to } }
-        : undefined,
       create() {
         const group = element("g", {
           class: "connection",
@@ -2968,9 +2854,7 @@ function render(graph, metadata) {
       connectionsByPosition.get(position).add(connection);
     }
   };
-  for (const node of graph.nodes) {
-    const position = positions.get(node.id);
-    const size = sizes.get(node.id);
+  const addNode = (node, position, size) => {
     const { storedInputs } = size;
     const computeHeavy = /(MatMul|Gemm|Conv|Attention)/.test(node.opType);
     const customDomain = node.domain && node.domain !== "ai.onnx";
@@ -2981,55 +2865,7 @@ function render(graph, metadata) {
         : "graph-node";
     const create = (position) => {
       const top = position.y - size.height / 2;
-      const group = element("g", {
-        class: `graph-node${computeHeavy ? " compute-heavy" : ""}${customDomain ? " custom-domain" : ""}`,
-        "aria-label": `${node.opType}: ${node.name}`,
-      });
-      group.append(
-        element("title", {}, `${node.name} (${node.opType})`),
-        element("rect", {
-          x: position.x - size.width / 2,
-          y: top,
-          width: size.width,
-          height: size.height,
-          rx: 12,
-        }),
-      );
-      for (const [names, output] of [
-        [[...node.inputs, ...(node.captures ?? [])], false],
-        [node.outputs, true],
-      ]) {
-        names.forEach((name, index) => {
-          const x =
-            position.x + graphPortOffset(size.width, index, names.length);
-          const y = output ? top + size.height : top;
-          const port = element("path", {
-            class: `node-port ${output ? "node-output" : "node-input"}`,
-            "data-index": index,
-            d: `M${x},${y} v${output ? 12 : -12}`,
-          });
-          if (name) port.append(element("title", {}, name));
-          group.append(port);
-        });
-      }
-      const typeLabel = label(
-        group,
-        position.x,
-        top + 44,
-        node.opType,
-        "operator-label",
-      );
-      typeLabel.style.fontSize = `${size.typeFontSize}px`;
-      const nameLabel = label(
-        group,
-        position.x + size.width / 2 - 12,
-        top + 14,
-        size.displayName,
-        "operator-name",
-        "end",
-      );
-      nameLabel.style.fontSize = "10px";
-      nameLabel.setAttribute("aria-label", node.name);
+      const group = createNodeShape(document, node, position, size, size);
       if (size.indexLabel) {
         const index = label(
           group,
@@ -3158,36 +2994,11 @@ function render(graph, metadata) {
       parameterRows: size.parameterRows,
     });
     if (!virtualized) nodes.append(nodeViews.get(node.id).group);
-    const inputs = [...node.inputs, ...(node.captures ?? [])];
-    inputs.forEach((input, index) => {
-      if (!input) return;
-      const producer = producers.get(input);
-      connect(
-        producer ? positions.get(producer) : inputPositions.get(input),
-        position,
-        input,
-        producer ? sizes.get(producer).height / 2 : 26,
-        size.height / 2,
-        layout.portRoutes.get(node.id)?.[index],
-        outputOffset(producer, input),
-        graphPortOffset(size.width, index, inputs.length),
-      );
-    });
-  }
-  graph.outputs.forEach((name, index) => {
-    const producer = producers.get(name);
-    const from = producer ? positions.get(producer) : inputPositions.get(name);
-    const to = addPort(name, index, true);
-    const fromHeight = producer ? sizes.get(producer).height / 2 : 26;
-    connect(
-      from,
-      to,
-      name,
-      fromHeight,
-      26,
-      layout.outputRoutes.get(name),
-      outputOffset(producer, name),
-    );
+  };
+  renderGraphScene(graph, layout, {
+    port: addPort,
+    node: addNode,
+    connection: connect,
   });
   overviewDirty = true;
   layerBlocks.render(nodeViews.values());

@@ -1,10 +1,6 @@
-const {
-  copyFileSync,
-  mkdirSync,
-  readFileSync,
-  writeFileSync,
-} = require("node:fs");
-const { resolve, join, dirname } = require("node:path");
+const { execFileSync } = require("node:child_process");
+const { copyFileSync, mkdirSync } = require("node:fs");
+const { resolve, join } = require("node:path");
 
 const output = resolve(__dirname, "../media/vendor");
 mkdirSync(output, { recursive: true });
@@ -12,14 +8,13 @@ copyFileSync(
   require.resolve("markdown-it/browser"),
   join(output, "markdown-it.min.js"),
 );
-const dagre = dirname(require.resolve("@dagrejs/dagre/package.json"));
-writeFileSync(
-  join(output, "dagre.min.js"),
-  `${readFileSync(join(dagre, "dist", "dagre.min.js"), "utf8")}\nglobalThis.dagre = dagre;\n`,
-);
+const library = resolve(__dirname, "../packages/graph-viewer");
+execFileSync(process.execPath, [join(library, "build.cjs")], {
+  stdio: "inherit",
+});
 copyFileSync(
-  join(dagre, "dist", "dagre.min.js.LEGAL.txt"),
-  join(output, "dagre.min.js.LEGAL.txt"),
+  join(library, "dist/index.umd.js"),
+  join(output, "onnx-graph-viewer.js"),
 );
 
 for (const [name, license] of [

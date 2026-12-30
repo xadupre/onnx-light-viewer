@@ -1068,8 +1068,7 @@ export function webviewHtml(
   <script nonce="${nonce}" src="${resource("tensor-statistics-panel.js")}"></script>
   <script nonce="${nonce}" src="${resource("profiling-panel.js")}"></script>
   <script nonce="${nonce}" src="${resource("run-panel.js")}"></script>
-  <script nonce="${nonce}" src="${resource("vendor/dagre.min.js")}"></script>
-  <script nonce="${nonce}" src="${resource("graph-layout.js")}"></script>
+  <script nonce="${nonce}" src="${resource("vendor/onnx-graph-viewer.js")}"></script>
   <script nonce="${nonce}" src="${resource("viewer.js")}"></script>
 </body>
 </html>`;

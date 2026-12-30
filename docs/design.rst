@@ -189,7 +189,7 @@ Where to change things
    * - :download:`src/extension.ts <../src/extension.ts>`
      - Commands, sources, panel state, routing and recovery.
    * - :download:`src/graph.ts <../src/graph.ts>`
-     - Typed snapshots, native model API and addon loading.
+     - Native model API, addon loading and re-exports of the graph contract.
    * - :download:`src/huggingface.ts <../src/huggingface.ts>`
      - URL normalization, downloads and persistent cache.
    * - :download:`src/log.ts <../src/log.ts>`
@@ -215,9 +215,11 @@ Where to change things
      - Bounded attribute previews and small inline tensor values.
    * - :download:`src/webview.ts <../src/webview.ts>`
      - HTML shell, local resources and content security policy.
+   * - :download:`packages/graph-viewer/src/index.ts <../packages/graph-viewer/src/index.ts>`
+     - Shared snapshot types, layout and SVG rendering. Consumes decoded graphs only.
    * - :download:`media/viewer.js <../media/viewer.js>` /
        :download:`viewer.css <../media/viewer.css>`
-     - Graph snapshots, selection, camera, SVG layout, gestures and search.
+     - Webview selection, camera, gestures, virtualized display and search.
    * - :download:`media/sidebar.js <../media/sidebar.js>`
      - Panel visibility, scrolling and resizing.
    * - :download:`media/file-panels.js <../media/file-panels.js>`

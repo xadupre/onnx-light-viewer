@@ -14,11 +14,7 @@ test("compares recorded rewrite graphs, positions, and initializer changes", asy
   t.after(() => dom.window.close());
   dom.window.structuredClone = structuredClone;
   const { document } = dom.window;
-  for (const name of [
-    "vendor/dagre.min.js",
-    "graph-layout.js",
-    "rewriting-impact.js",
-  ]) {
+  for (const name of ["vendor/onnx-graph-viewer.js", "rewriting-impact.js"]) {
     dom.window.eval(readFileSync(require.resolve(`../media/${name}`), "utf8"));
   }
   const byId = (id) => document.getElementById(id);

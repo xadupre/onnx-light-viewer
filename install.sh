@@ -62,7 +62,8 @@ case "$(uname -m)" in
 esac
 
 if [[ ! -d node_modules || ! -f node_modules/cmake-js/bin/cmake-js ||
-      ! -f node_modules/node-addon-api/napi.h || ! -x node_modules/.bin/vsce ]]; then
+      ! -f node_modules/node-addon-api/napi.h || ! -x node_modules/.bin/vsce ||
+      ! -d node_modules/esbuild || ! -d node_modules/@xadupre/onnx-graph-viewer ]]; then
   npm ci --cache "$ROOT/build/npm-cache"
 fi
 

@@ -76,6 +76,12 @@ ONNX model with symbolic shapes and a weight initializer, see
 [getting started](docs/getting_started.rst). Python is optional, not a viewer
 dependency.
 
+## Embed a graph in a web page
+
+The [standalone TypeScript package](packages/graph-viewer) renders decoded graph
+JSON without VS Code or native dependencies. Its [HTML example](examples/graph-viewer.html)
+uses the same SVG scene and layout engine as the extension.
+
 ## Reusable ONNX badge
 
 Applications using ONNX can copy [the PNG badge](media/onnx-badge.png) into their
