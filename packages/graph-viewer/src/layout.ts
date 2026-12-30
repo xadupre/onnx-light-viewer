@@ -1,13 +1,76 @@
-/* global dagre */
+import * as dagre from "@dagrejs/dagre";
+import type { Graph, GraphNode } from "./graph.js";
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface Size {
+  width: number;
+  height: number;
+}
+
+export interface Bounds extends Point, Size {}
+
+type Frame = { left: number; top: number; right: number; bottom: number };
+type Id = string | symbol;
+type Wiring = Pick<GraphNode, "inputs" | "outputs"> &
+  Partial<Pick<GraphNode, "captures">>;
+type LayoutNode<K> = Wiring & { id: K; port?: "input" | "output" };
+type LayoutGraph<K> = { nodes: LayoutNode<K>[] };
+type GraphTopology = Pick<Graph, "inputs" | "outputs"> & LayoutGraph<string>;
+type Routes<K, S = K> = Map<K, Map<S, Point[]>>;
+type PortRouting<K> = {
+  outputOffsets: Map<K, Map<string, number>>;
+  portRoutes: Map<K, (Point[] | undefined)[]>;
+};
+type LayeredLayout<K> = {
+  positions: Map<K, Point>;
+  producers: Map<string, K>;
+  routes: Routes<K>;
+  bounds: Bounds;
+};
+
+export interface Layout extends LayeredLayout<string>, PortRouting<string> {
+  sizes: ReadonlyMap<string, Size>;
+  inputPositions: Map<string, Point>;
+  outputPositions: Map<string, Point>;
+  inputRoutes: Routes<string>;
+  outputRoutes: Map<string, Point[]>;
+}
+
+export interface LayoutOptions {
+  /** Override operator dimensions in graph units; ports are sized separately. */
+  nodeSizes?: ReadonlyMap<string, Size>;
+}
+
+export function layout(
+  graph: GraphTopology,
+  options: LayoutOptions = {},
+): Layout {
+  const sizes = new Map(
+    graph.nodes.map((node) => [
+      node.id,
+      options.nodeSizes?.get(node.id) ?? { width: 140, height: 88 },
+    ]),
+  );
+  return sugiyamaLayout(graph, sizes);
+}
+
 const graphRouteRadius = 16;
 const graphRouteLaneSpacing = 12;
+export const graphPortSize: Readonly<Size> = { width: 120, height: 52 };
 
-function sugiyamaLayout(graph, sizes) {
-  const dimensions = new Map(sizes);
-  const ports = (names, output) =>
-    names.map((name) => {
+export function sugiyamaLayout(
+  graph: GraphTopology,
+  sizes: ReadonlyMap<string, Size>,
+): Layout {
+  const dimensions = new Map<Id, Size>(sizes);
+  const ports = (names: string[], output: boolean) =>
+    names.map((name): LayoutNode<symbol> & { name: string } => {
       const id = Symbol(name);
-      dimensions.set(id, { width: 120, height: 52 });
+      dimensions.set(id, graphPortSize);
       return {
         id,
         name,
@@ -22,18 +85,25 @@ function sugiyamaLayout(graph, sizes) {
     ...graph,
     nodes: [...inputs, ...graph.nodes, ...outputs],
   };
-  const result = layeredGraphLayout(layoutGraph, dimensions);
+  const result = {
+    ...layeredGraphLayout(layoutGraph, dimensions),
+    outputOffsets: new Map<Id, Map<string, number>>(),
+    portRoutes: new Map<Id, (Point[] | undefined)[]>(),
+    inputPositions: new Map<string, Point>(),
+    outputPositions: new Map<string, Point>(),
+    inputRoutes: new Map<string, Map<string, Point[]>>(),
+    outputRoutes: new Map<string, Point[]>(),
+    sizes,
+  };
   shortenGraphRoutes(layoutGraph, dimensions, result);
   routeGraphPorts(layoutGraph, dimensions, result);
-  result.inputPositions = new Map();
-  result.outputPositions = new Map();
-  result.inputRoutes = new Map();
-  result.outputRoutes = new Map();
-  const inputNames = new Map(inputs.map(({ id, name }) => [id, name]));
+  const inputNames = new Map<Id, string>(
+    inputs.map(({ id, name }) => [id, name]),
+  );
   for (const port of [...inputs, ...outputs]) {
     const positions =
       port.port === "input" ? result.inputPositions : result.outputPositions;
-    positions.set(port.name, result.positions.get(port.id));
+    positions.set(port.name, result.positions.get(port.id)!);
     result.positions.delete(port.id);
     if (result.producers.get(port.name) === port.id)
       result.producers.delete(port.name);
@@ -51,40 +121,52 @@ function sugiyamaLayout(graph, sizes) {
         routes.delete(source);
         continue;
       }
-      if (!inputNames.has(source)) continue;
+      const inputName = inputNames.get(source);
+      if (inputName === undefined || typeof target !== "string") continue;
       if (!result.inputRoutes.has(target))
         result.inputRoutes.set(target, new Map());
-      result.inputRoutes.get(target).set(inputNames.get(source), points);
+      result.inputRoutes.get(target)!.set(inputName, points);
       routes.delete(source);
     }
     if (!routes.size) result.routes.delete(target);
   }
-  return result;
+  // All synthetic (symbol) port IDs have been removed from the public maps.
+  return result as Layout;
 }
 
-function graphPortOffset(width, index, count) {
+export function graphPortOffset(width: number, index: number, count: number) {
   return width * ((index + 1) / (count + 1) - 0.5);
 }
 
-function routeGraphPorts(graph, sizes, result) {
+export function routeGraphPorts<K extends Id>(
+  graph: LayoutGraph<K>,
+  sizes: ReadonlyMap<K, Size>,
+  result: LayeredLayout<K> & Partial<PortRouting<K>>,
+) {
   result.outputOffsets = new Map();
   result.portRoutes = new Map();
   for (const node of graph.nodes) {
-    const offsets = new Map();
+    const offsets = new Map<string, number>();
     node.outputs.forEach((name, index) => {
       if (name && !offsets.has(name))
         offsets.set(
           name,
-          graphPortOffset(sizes.get(node.id).width, index, node.outputs.length),
+          graphPortOffset(
+            sizes.get(node.id)!.width,
+            index,
+            node.outputs.length,
+          ),
         );
     });
     result.outputOffsets.set(node.id, offsets);
   }
-  let obstacles;
-  let boxes;
-  let rows;
-  let leftLane;
-  let rightLane;
+  type Box = ReturnType<typeof graphNodeBoxes<K>>[number];
+  type Row = { top: number; bottom: number; index: number };
+  let obstacles: ReturnType<typeof graphSpatialIndex<Box>> | undefined;
+  let boxes: Box[];
+  let rows: Map<number, Row>;
+  let leftLane: number;
+  let rightLane: number;
   const prepareRows = () => {
     if (rows) return;
     boxes = graphNodeBoxes(graph, sizes, result.positions);
@@ -92,8 +174,8 @@ function routeGraphPorts(graph, sizes, result) {
     leftLane = Infinity;
     rightLane = -Infinity;
     for (const { id, bounds } of boxes) {
-      const y = result.positions.get(id).y;
-      const row = rows.get(y) ?? { top: Infinity, bottom: -Infinity };
+      const y = result.positions.get(id)!.y;
+      const row = rows.get(y) ?? { top: Infinity, bottom: -Infinity, index: 0 };
       row.top = Math.min(row.top, bounds.top);
       row.bottom = Math.max(row.bottom, bounds.bottom);
       rows.set(y, row);
@@ -107,12 +189,12 @@ function routeGraphPorts(graph, sizes, result) {
       });
   };
   const clear = (
-    source,
-    target,
-    points,
-    routed,
+    source: K,
+    target: K,
+    points: Point[],
+    routed: boolean,
     budget = { remaining: 256 },
-    blockers,
+    blockers?: Set<Box>,
   ) => {
     obstacles ??= graphSpatialIndex(boxes);
     const curve = flattenGraphPath(points, routed);
@@ -129,13 +211,18 @@ function routeGraphPorts(graph, sizes, result) {
         budget,
       );
       if (hit) {
-        if (hit.bounds) blockers?.add(hit);
+        if ("bounds" in hit) blockers?.add(hit);
         return false;
       }
     }
     return true;
   };
-  const spaceExteriorRoute = (points, span, exit, entry) => {
+  const spaceExteriorRoute = (
+    points: Point[],
+    span: number,
+    exit: Point,
+    entry: Point,
+  ) => {
     const leftEdge = leftLane + graphRouteRadius + 1;
     const rightEdge = rightLane - graphRouteRadius - 1;
     const exterior = points.find(({ x }) => x < leftEdge || x > rightEdge);
@@ -150,16 +237,16 @@ function routeGraphPorts(graph, sizes, result) {
   };
   for (const node of graph.nodes) {
     const inputs = [...node.inputs, ...(node.captures ?? [])];
-    const routes = [];
+    const routes: (Point[] | undefined)[] = [];
     result.portRoutes.set(node.id, routes);
     inputs.forEach((name, index) => {
       const source = result.producers.get(name);
       if (source === undefined) return;
-      const from = result.positions.get(source);
-      const to = result.positions.get(node.id);
-      const fromOffset = result.outputOffsets.get(source).get(name);
+      const from = result.positions.get(source)!;
+      const to = result.positions.get(node.id)!;
+      const fromOffset = result.outputOffsets!.get(source)!.get(name)!;
       const toOffset = graphPortOffset(
-        sizes.get(node.id).width,
+        sizes.get(node.id)!.width,
         index,
         inputs.length,
       );
@@ -170,11 +257,11 @@ function routeGraphPorts(graph, sizes, result) {
       }
       const start = {
         x: from.x + fromOffset,
-        y: from.y + sizes.get(source).height / 2,
+        y: from.y + sizes.get(source)!.height / 2,
       };
       const end = {
         x: to.x + toOffset,
-        y: to.y - sizes.get(node.id).height / 2,
+        y: to.y - sizes.get(node.id)!.height / 2,
       };
       let points = [
         start,
@@ -186,8 +273,8 @@ function routeGraphPorts(graph, sizes, result) {
         end,
       ];
       prepareRows();
-      const fromRow = rows.get(from.y);
-      const toRow = rows.get(to.y);
+      const fromRow = rows.get(from.y)!;
+      const toRow = rows.get(to.y)!;
       const span = toRow.index - fromRow.index;
       const exit = {
         x: start.x,
@@ -199,14 +286,15 @@ function routeGraphPorts(graph, sizes, result) {
       };
       if (span >= 2 && span <= 4) {
         const budget = { remaining: 256 };
-        const blockers = new Set();
+        const blockers = new Set<Box>();
         if (clear(source, node.id, [start, end], false, budget, blockers)) {
           routes[index] = [];
           return;
         }
         const lanes = new Set([start.x, end.x, (start.x + end.x) / 2]);
-        const tried = new Set();
-        const distance = (x) => Math.abs(start.x - x) + Math.abs(end.x - x);
+        const tried = new Set<number>();
+        const distance = (x: number) =>
+          Math.abs(start.x - x) + Math.abs(end.x - x);
         // Discover nearby corridors without searching every node or expanding long edges.
         for (let attempt = 0; attempt < 8 && budget.remaining > 0; attempt++) {
           for (const { bounds } of blockers) {
@@ -298,7 +386,7 @@ function routeGraphPorts(graph, sizes, result) {
   }
 }
 
-function graphPathSegments(points, routed) {
+export function graphPathSegments(points: Point[], routed: boolean): Point[][] {
   if (!routed) {
     const [start, end] = points;
     const middle = (start.y + end.y) / 2;
@@ -310,7 +398,7 @@ function graphPathSegments(points, routed) {
       point.x !== points[index - 1].x ||
       point.y !== points[index - 1].y,
   );
-  const segments = [];
+  const segments: Point[][] = [];
   let start = points[0];
   for (let index = 1; index < points.length - 1; index++) {
     const previous = points[index - 1];
@@ -330,11 +418,11 @@ function graphPathSegments(points, routed) {
     segments.push([start, before], [before, point, after]);
     start = after;
   }
-  segments.push([start, points.at(-1)]);
+  segments.push([start, points.at(-1)!]);
   return segments;
 }
 
-function graphPointDistance(point, start, end) {
+export function graphPointDistance(point: Point, start: Point, end: Point) {
   const dx = end.x - start.x;
   const dy = end.y - start.y;
   const length = dx * dx + dy * dy;
@@ -353,11 +441,15 @@ function graphPointDistance(point, start, end) {
   );
 }
 
-function flattenGraphPath(points, routed, tolerance = 0.5) {
+export function flattenGraphPath(
+  points: Point[],
+  routed: boolean,
+  tolerance = 0.5,
+) {
   const flattened = [points[0]];
-  const flatten = (curve) => {
+  const flatten = (curve: Point[]) => {
     const start = curve[0];
-    const end = curve.at(-1);
+    const end = curve.at(-1)!;
     if (
       curve
         .slice(1, -1)
@@ -375,7 +467,7 @@ function flattenGraphPath(points, routed, tolerance = 0.5) {
         y: (row[index].y + point.y) / 2,
       }));
       left.push(row[0]);
-      right.push(row.at(-1));
+      right.push(row.at(-1)!);
     }
     flatten(left);
     flatten(right.reverse());
@@ -384,8 +476,15 @@ function flattenGraphPath(points, routed, tolerance = 0.5) {
   return flattened;
 }
 
-function graphSpatialIndex(items) {
-  const boundsOf = (boxes) => {
+type QueryBudget = { remaining: number };
+type IndexNode<T> = {
+  parent?: IndexNode<T>;
+  bounds: Frame;
+} & ({ item: T } | { children: [IndexNode<T>, IndexNode<T>] });
+
+export function graphSpatialIndex<T extends { bounds: Frame }>(items: T[]) {
+  const leaves = new WeakMap<T, IndexNode<T>>();
+  const boundsOf = (boxes: Frame[]) => {
     const bounds = {
       left: Infinity,
       top: Infinity,
@@ -400,7 +499,7 @@ function graphSpatialIndex(items) {
     }
     return bounds;
   };
-  const overlaps = (a, b) =>
+  const overlaps = (a: Frame, b: Frame) =>
     a.left <= b.right &&
     a.right >= b.left &&
     a.top <= b.bottom &&
@@ -414,41 +513,58 @@ function graphSpatialIndex(items) {
       : a.bounds.top + a.bounds.bottom - b.bounds.top - b.bounds.bottom ||
         a.bounds.left + a.bounds.right - b.bounds.left - b.bounds.right,
   );
-  const build = (start, end, parent) => {
-    if (start === end) return;
-    const node = { parent };
+  const build = (
+    start: number,
+    end: number,
+    parent?: IndexNode<T>,
+  ): IndexNode<T> => {
     if (end - start === 1) {
-      node.item = entries[start];
-      node.bounds = node.item.bounds;
-      node.item.indexNode = node;
-    } else {
-      const middle = Math.floor((start + end) / 2);
-      node.children = [build(start, middle, node), build(middle, end, node)];
-      node.bounds = boundsOf(node.children.map((child) => child.bounds));
+      const item = entries[start];
+      const node = { parent, item, bounds: item.bounds };
+      leaves.set(item, node);
+      return node;
     }
+    const middle = Math.floor((start + end) / 2);
+    const children: [IndexNode<T>, IndexNode<T>] = [
+      build(start, middle),
+      build(middle, end),
+    ];
+    const node = {
+      parent,
+      children,
+      bounds: boundsOf(children.map((child) => child.bounds)),
+    };
+    for (const child of children) child.parent = node;
     return node;
   };
-  const root = build(0, entries.length);
+  const root = entries.length ? build(0, entries.length) : undefined;
   return {
-    find(bounds, predicate, budget) {
-      const visit = (node) => {
+    find(bounds: Frame, predicate: (item: T) => boolean, budget?: QueryBudget) {
+      const visit = (
+        node?: IndexNode<T>,
+      ): T | { limited: true } | undefined => {
         if (!node || !overlaps(bounds, node.bounds)) return;
         if (budget && --budget.remaining < 0) return { limited: true };
-        if (node.item) return predicate(node.item) ? node.item : undefined;
+        if ("item" in node) return predicate(node.item) ? node.item : undefined;
         return visit(node.children[0]) ?? visit(node.children[1]);
       };
       return visit(root);
     },
-    update(item) {
-      let node = item.indexNode;
+    update(item: T) {
+      const node = leaves.get(item);
+      if (!node) return;
       node.bounds = item.bounds;
-      while ((node = node.parent))
-        node.bounds = boundsOf(node.children.map((child) => child.bounds));
+      for (let parent = node.parent; parent; parent = parent.parent) {
+        if ("children" in parent)
+          parent.bounds = boundsOf(
+            parent.children.map((child) => child.bounds),
+          );
+      }
     },
   };
 }
 
-function graphSegmentBounds(start, end, margin = 0) {
+function graphSegmentBounds(start: Point, end: Point, margin = 0) {
   return {
     left: Math.min(start.x, end.x) - margin,
     top: Math.min(start.y, end.y) - margin,
@@ -457,13 +573,18 @@ function graphSegmentBounds(start, end, margin = 0) {
   };
 }
 
-function graphSegmentHitsBox(start, end, box, margin) {
+function graphSegmentHitsBox(
+  start: Point,
+  end: Point,
+  box: Frame,
+  margin: number,
+) {
   let low = 0;
   let high = 1;
   for (const [axis, minimum, maximum] of [
     ["x", box.left - margin, box.right + margin],
     ["y", box.top - margin, box.bottom + margin],
-  ]) {
+  ] as const) {
     const delta = end[axis] - start[axis];
     if (!delta) {
       if (start[axis] < minimum || start[axis] > maximum) return false;
@@ -477,16 +598,20 @@ function graphSegmentHitsBox(start, end, box, margin) {
   return low <= high;
 }
 
-function graphSegmentsCross(a, b, c, d) {
-  const side = (p, q, r) =>
+function graphSegmentsCross(a: Point, b: Point, c: Point, d: Point) {
+  const side = (p: Point, q: Point, r: Point) =>
     (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
   return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
 }
 
-function graphNodeBoxes(graph, sizes, positions) {
+function graphNodeBoxes<K extends Id>(
+  graph: LayoutGraph<K>,
+  sizes: ReadonlyMap<K, Size>,
+  positions: Map<K, Point>,
+) {
   return graph.nodes.map(({ id }) => {
-    const position = positions.get(id);
-    const size = sizes.get(id);
+    const position = positions.get(id)!;
+    const size = sizes.get(id)!;
     return {
       id,
       bounds: {
@@ -499,16 +624,38 @@ function graphNodeBoxes(graph, sizes, positions) {
   });
 }
 
-function shortenGraphRoutes(graph, sizes, result) {
+type RouteGeometry = {
+  rawPoints: Point[];
+  points: Point[];
+  curvePoints?: Point[];
+  curveLength?: number;
+  bounds: Frame;
+  length: number;
+  routed: boolean;
+};
+
+type RoutedEdge<K> = RouteGeometry & {
+  source: K;
+  target: K;
+  start: Point;
+  end: Point;
+  route?: Point[];
+};
+
+export function shortenGraphRoutes<K extends Id>(
+  graph: LayoutGraph<K>,
+  sizes: ReadonlyMap<K, Size>,
+  result: LayeredLayout<K>,
+) {
   if (!result.routes.size) return;
-  const shortenable = new Set();
+  const shortenable = new Set<Point[]>();
   for (const [target, sources] of result.routes) {
-    const end = result.positions.get(target).y - sizes.get(target).height / 2;
+    const end = result.positions.get(target)!.y - sizes.get(target)!.height / 2;
     for (const [source, points] of sources) {
       // Inter-row doglegs already replace an obstructed direct curve.
       if (points.length === 2 && points[0].y === points[1].y) continue;
       const start =
-        result.positions.get(source).y + sizes.get(source).height / 2;
+        result.positions.get(source)!.y + sizes.get(source)!.height / 2;
       if (end - start > 144) shortenable.add(points);
     }
   }
@@ -516,52 +663,67 @@ function shortenGraphRoutes(graph, sizes, result) {
   const nodes = graphSpatialIndex(
     graphNodeBoxes(graph, sizes, result.positions),
   );
-  const edges = [];
-  const setGeometry = (edge, points, routed) => {
-    edge.rawPoints = points;
-    edge.routed = routed;
-    edge.points = routed ? points : flattenGraphPath(points, false);
-    edge.curvePoints = routed ? undefined : edge.points;
-    edge.bounds = {
+  const edges: RoutedEdge<K>[] = [];
+  const geometry = (rawPoints: Point[], routed: boolean): RouteGeometry => {
+    const points = routed ? rawPoints : flattenGraphPath(rawPoints, false);
+    const bounds = {
       left: Infinity,
       top: Infinity,
       right: -Infinity,
       bottom: -Infinity,
     };
-    edge.length = 0;
-    for (let index = 0; index < edge.points.length; index++) {
-      const point = edge.points[index];
-      edge.bounds.left = Math.min(edge.bounds.left, point.x);
-      edge.bounds.top = Math.min(edge.bounds.top, point.y);
-      edge.bounds.right = Math.max(edge.bounds.right, point.x);
-      edge.bounds.bottom = Math.max(edge.bounds.bottom, point.y);
+    let length = 0;
+    for (let index = 0; index < points.length; index++) {
+      const point = points[index];
+      bounds.left = Math.min(bounds.left, point.x);
+      bounds.top = Math.min(bounds.top, point.y);
+      bounds.right = Math.max(bounds.right, point.x);
+      bounds.bottom = Math.max(bounds.bottom, point.y);
       if (index)
-        edge.length += Math.hypot(
-          point.x - edge.points[index - 1].x,
-          point.y - edge.points[index - 1].y,
+        length += Math.hypot(
+          point.x - points[index - 1].x,
+          point.y - points[index - 1].y,
         );
     }
+    return {
+      rawPoints,
+      points,
+      routed,
+      curvePoints: routed ? undefined : points,
+      bounds,
+      length,
+    };
   };
   for (const node of graph.nodes) {
-    const dependencies = new Set();
+    const dependencies = new Set<K>();
     for (const input of [...node.inputs, ...(node.captures ?? [])]) {
       const source = result.producers.get(input);
       if (source === undefined || dependencies.has(source)) continue;
       dependencies.add(source);
-      const from = result.positions.get(source);
-      const to = result.positions.get(node.id);
-      const start = { x: from.x, y: from.y + sizes.get(source).height / 2 };
-      const end = { x: to.x, y: to.y - sizes.get(node.id).height / 2 };
+      const from = result.positions.get(source)!;
+      const to = result.positions.get(node.id)!;
+      const start = { x: from.x, y: from.y + sizes.get(source)!.height / 2 };
+      const end = { x: to.x, y: to.y - sizes.get(node.id)!.height / 2 };
       const route = result.routes.get(node.id)?.get(source);
-      const edge = { source, target: node.id, start, end, route };
-      setGeometry(edge, [start, ...(route ?? []), end], !!route?.length);
-      edges.push(edge);
+      edges.push({
+        source,
+        target: node.id,
+        start,
+        end,
+        route,
+        ...geometry([start, ...(route ?? []), end], !!route?.length),
+      });
     }
   }
   const arcs = graphSpatialIndex(edges);
   const margin = graphRouteRadius + 8;
   const arcMargin = graphRouteRadius * 2 + 1;
-  const nodeHit = (edge, start, end, budget) =>
+  const nodeHit = (
+    edge: RoutedEdge<K>,
+    start: Point,
+    end: Point,
+    budget: QueryBudget,
+  ) =>
     nodes.find(
       graphSegmentBounds(start, end, margin),
       (node) =>
@@ -570,7 +732,7 @@ function shortenGraphRoutes(graph, sizes, result) {
         graphSegmentHitsBox(start, end, node.bounds, margin),
       budget,
     );
-  const clear = (edge, points, budget) => {
+  const clear = (edge: RoutedEdge<K>, points: Point[], budget: QueryBudget) => {
     for (let index = 1; index < points.length; index++) {
       const start = points[index - 1];
       const end = points[index];
@@ -612,14 +774,14 @@ function shortenGraphRoutes(graph, sizes, result) {
   // Shorter branches first let later branches reuse the same unobstructed trunk.
   edges.sort((a, b) => a.end.y - a.start.y - (b.end.y - b.start.y));
   for (const edge of edges) {
-    if (!shortenable.has(edge.route)) continue;
+    if (!edge.route || !shortenable.has(edge.route)) continue;
     const exit = { x: edge.start.x, y: edge.start.y + 72 };
     const entry = { x: edge.end.x, y: edge.end.y - 72 };
     // Dense overlap must not turn the post-pass into an all-pairs traversal.
     const budget = { remaining: 256 };
     const blocker = nodeHit(edge, exit, entry, budget);
     const lanes = new Set([exit.x, entry.x, (exit.x + entry.x) / 2]);
-    if (blocker?.bounds) {
+    if (blocker && "bounds" in blocker) {
       lanes.add(blocker.bounds.left - margin * 2 - 1);
       lanes.add(blocker.bounds.right + margin * 2 + 1);
     }
@@ -662,12 +824,12 @@ function shortenGraphRoutes(graph, sizes, result) {
       )
         continue;
       const routed = candidate.routePoints.length > 2;
-      candidate.points = flattenGraphPath(candidate.routePoints, routed);
+      const points = flattenGraphPath(candidate.routePoints, routed);
       candidate.length = 0;
-      for (let index = 1; index < candidate.points.length; index++)
+      for (let index = 1; index < points.length; index++)
         candidate.length += Math.hypot(
-          candidate.points[index].x - candidate.points[index - 1].x,
-          candidate.points[index].y - candidate.points[index - 1].y,
+          points[index].x - points[index - 1].x,
+          points[index].y - points[index - 1].y,
         );
       if (edge.curveLength === undefined) {
         const points = (edge.curvePoints ??= flattenGraphPath(
@@ -683,41 +845,45 @@ function shortenGraphRoutes(graph, sizes, result) {
       }
       if (
         candidate.length >= edge.curveLength - 1 ||
-        !clear(edge, candidate.points, budget)
+        !clear(edge, points, budget)
       )
         continue;
       const route = candidate.routePoints.slice(1, -1);
-      result.routes.get(edge.target).set(edge.source, route);
-      setGeometry(edge, candidate.routePoints, routed);
+      result.routes.get(edge.target)!.set(edge.source, route);
+      Object.assign(edge, geometry(candidate.routePoints, routed));
       arcs.update(edge);
       break;
     }
   }
 }
 
-function layeredGraphLayout(graph, sizes) {
+export function layeredGraphLayout<K extends Id>(
+  graph: LayoutGraph<K>,
+  sizes: ReadonlyMap<K, Size>,
+): LayeredLayout<K> {
   const rankSeparation = 108;
   const nodeSeparation = 120;
   const count = graph.nodes.length;
-  const indices = new Map();
-  const producers = new Map();
+  const indices = new Map<K, number>();
+  const producers = new Map<string, K>();
   graph.nodes.forEach((node, index) => {
     indices.set(node.id, index);
     for (const output of node.outputs) {
       if (output) producers.set(output, node.id);
     }
   });
-  const parents = Array.from({ length: count }, () => []);
-  const children = Array.from({ length: count }, () => []);
+  const parents = Array.from({ length: count }, (): number[] => []);
+  const children = Array.from({ length: count }, (): number[] => []);
   const remaining = new Uint32Array(count);
   const inputDependent = new Uint8Array(count);
   const initializerDependent = new Uint8Array(count);
   graph.nodes.forEach((node, index) => {
     inputDependent[index] = node.port === "input" ? 1 : 0;
-    const dependencies = new Set();
+    const dependencies = new Set<number>();
     for (const input of [...node.inputs, ...(node.captures ?? [])]) {
       if (!input) continue;
-      const parent = indices.get(producers.get(input));
+      const producer = producers.get(input);
+      const parent = producer === undefined ? undefined : indices.get(producer);
       if (parent !== undefined) dependencies.add(parent);
       else initializerDependent[index] = 1;
     }
@@ -743,7 +909,7 @@ function layeredGraphLayout(graph, sizes) {
       remaining[cycleStart] = 0;
       queue.push(cycleStart);
     }
-    const index = queue[head];
+    const index: number = queue[head];
     for (const child of children[index]) {
       if (!remaining[child]) continue;
       inputDependent[child] |= inputDependent[index];
@@ -795,7 +961,15 @@ function layeredGraphLayout(graph, sizes) {
     expanded <= 20_000 &&
     !cyclic
   ) {
-    const layered = new dagre.graphlib.Graph();
+    const layered = new dagre.Graph<
+      Omit<dagre.GraphLabel, "ranker"> & {
+        width?: number;
+        height?: number;
+        ranker: dagre.RankerFunction;
+      },
+      dagre.NodeLabel,
+      dagre.EdgeLabel
+    >();
     layered.setGraph({
       rankdir: "TB",
       ranksep: rankSeparation,
@@ -803,36 +977,37 @@ function layeredGraphLayout(graph, sizes) {
       edgesep: 24,
       marginx: 20,
       // Reuse these ranks so ports stay local and expansion stays within budget.
-      ranker: (ranked) => {
+      ranker: (ranked: Parameters<dagre.RankerFunction>[0]) => {
         for (const id of ranked.nodes()) {
           const rank = ranks[Number(id)];
-          ranked.node(id).rank = rank === undefined ? -1 : 2 * rank;
+          ranked.node(id)!.rank = rank === undefined ? -1 : 2 * rank;
         }
       },
     });
     layered.setDefaultEdgeLabel(() => ({}));
     graph.nodes.forEach((node, index) => {
-      const { width, height } = sizes.get(node.id);
+      const { width, height } = sizes.get(node.id)!;
       layered.setNode(String(index), { width, height });
       for (const parent of parents[index])
         layered.setEdge(String(parent), String(index));
     });
     dagre.layout(layered);
-    const width = Math.max(500, layered.graph().width);
-    const offset = (width - layered.graph().width) / 2;
+    const measured = layered.graph();
+    const width = Math.max(500, measured.width!);
+    const offset = (width - measured.width!) / 2;
     const positions = new Map(
       graph.nodes.map((node, index) => {
-        const position = layered.node(String(index));
-        return [node.id, { x: position.x + offset, y: position.y + 133 }];
+        const position = layered.node(String(index))!;
+        return [node.id, { x: position.x! + offset, y: position.y! + 133 }];
       }),
     );
-    const routes = new Map();
+    const routes: Routes<K> = new Map();
     for (const edge of layered.edges()) {
-      const points = layered.edge(edge).points;
+      const points = layered.edge(edge)!.points!;
       if (points.length <= 3) continue;
       const target = graph.nodes[Number(edge.w)].id;
       if (!routes.has(target)) routes.set(target, new Map());
-      routes.get(target).set(
+      routes.get(target)!.set(
         graph.nodes[Number(edge.v)].id,
         points.slice(1, -1).map(({ x, y }) => ({ x: x + offset, y: y + 133 })),
       );
@@ -859,15 +1034,15 @@ function layeredGraphLayout(graph, sizes) {
         x: 0,
         y: 0,
         width: right - left,
-        height: Math.max(650, layered.graph().height + 286),
+        height: Math.max(650, measured.height! + 286),
       },
     };
   }
 
-  const layers = [];
-  const dimensions = graph.nodes.map((node) => sizes.get(node.id));
-  const widths = [];
-  const heights = [];
+  const layers: number[][] = [];
+  const dimensions = graph.nodes.map((node) => sizes.get(node.id)!);
+  const widths: number[] = [];
+  const heights: number[] = [];
   for (let index = 0; index < count; index++) {
     const rank = ranks[index];
     (layers[rank] ??= []).push(index);
@@ -880,7 +1055,7 @@ function layeredGraphLayout(graph, sizes) {
   let width = 500;
   for (const layerWidth of widths) width = Math.max(width, layerWidth + 40);
   const centers = new Float64Array(count);
-  const pack = (rank) => {
+  const pack = (rank: number) => {
     let left = (width - widths[rank]) / 2;
     for (const index of layers[rank]) {
       centers[index] = left + dimensions[index].width / 2;
@@ -916,7 +1091,7 @@ function layeredGraphLayout(graph, sizes) {
     }
   }
 
-  const positions = new Map();
+  const positions = new Map<K, Point>();
   let top = 133;
   layers.forEach((layer, rank) => {
     for (const index of layer) {
@@ -927,10 +1102,14 @@ function layeredGraphLayout(graph, sizes) {
     }
     top += heights[rank] + rankSeparation;
   });
-  const routes = new Map();
+  const routes: Routes<K> = new Map();
   let laneMargin = 0;
-  let obstacles;
-  const obstructed = (source, target, start, end) => {
+  let obstacles:
+    | ReturnType<
+        typeof graphSpatialIndex<ReturnType<typeof graphNodeBoxes<K>>[number]>
+      >
+    | undefined;
+  const obstructed = (source: K, target: K, start: Point, end: Point) => {
     obstacles ??= graphSpatialIndex(graphNodeBoxes(graph, sizes, positions));
     const points = flattenGraphPath([start, end], false);
     for (let index = 1; index < points.length; index++) {
@@ -959,8 +1138,8 @@ function layeredGraphLayout(graph, sizes) {
         dimensions[index].height === heights[ranks[index]]
       )
         continue;
-      const from = positions.get(graph.nodes[parent].id);
-      const to = positions.get(graph.nodes[index].id);
+      const from = positions.get(graph.nodes[parent].id)!;
+      const to = positions.get(graph.nodes[index].id)!;
       const y1 = from.y + heights[ranks[parent]] / 2 + rankSeparation / 2;
       const target = graph.nodes[index].id;
       const source = graph.nodes[parent].id;
@@ -992,7 +1171,7 @@ function layeredGraphLayout(graph, sizes) {
         ];
       }
       if (!routes.has(target)) routes.set(target, new Map());
-      routes.get(target).set(source, points);
+      routes.get(target)!.set(source, points);
     }
   }
   if (laneMargin) {

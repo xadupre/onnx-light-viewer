@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>ONNX graph viewer example</title>
+  </head>
+  <body>
+    <h1>ONNX graph viewer</h1>
+    <button id="reset" type="button">Fit graph</button>
+    <output id="selection">Click an operator to inspect its name.</output>
+    <div id="graph" style="height: 70vh"></div>
+    <script id="snapshot" type="application/json">
+      {
+        "name": "ReLU example",
+        "irVersion": "10",
+        "opsets": [{ "domain": "", "version": "21" }],
+        "breadcrumbs": [{ "name": "ReLU example", "path": [] }],
+        "nodes": [
+          {
+            "id": "node-0",
+            "name": "activation",
+            "opType": "Relu",
+            "domain": "",
+            "inputs": ["x"],
+            "captures": [],
+            "outputs": ["y"],
+            "opset": "21",
+            "attributes": [],
+            "parameters": [],
+            "schema": null
+          }
+        ],
+        "localFunctions": [],
+        "inputs": ["x"],
+        "outputs": ["y"],
+        "initializerCount": 0,
+        "initializers": [],
+        "sparseInitializers": [],
+        "encodedInitializers": [],
+        "tensors": [
+          { "name": "x", "type": "FLOAT", "shape": ["batch", "4"] },
+          { "name": "y", "type": "FLOAT", "shape": ["batch", "4"] }
+        ]
+      }
+    </script>
+    <script src="../packages/graph-viewer/dist/index.umd.js"></script>
+    <script>
+      const { layout, renderSvg } = OnnxGraphViewer;
+      const graph = JSON.parse(document.getElementById("snapshot").textContent);
+      const view = renderSvg(
+        document.getElementById("graph"),
+        graph,
+        layout(graph),
+        {
+          onNodeClick(node) {
+            document.getElementById("selection").textContent =
+              `${node.opType}: ${node.name}`;
+          },
+        },
+      );
+      document
+        .getElementById("reset")
+        .addEventListener("click", view.resetView);
+    </script>
+  </body>
+</html>

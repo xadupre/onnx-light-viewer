@@ -16,6 +16,9 @@
     "Visualization"
   ],
   "main": "./dist/extension.js",
+  "workspaces": [
+    "packages/graph-viewer"
+  ],
   "binary": {
     "napi_versions": [
       8
@@ -120,13 +123,14 @@
     "build:native": "node scripts/build-native.cjs",
     "build:webview": "node scripts/build-webview.cjs",
     "compile": "npm run build:webview && npm run build:native && tsc -p .",
+    "prewatch": "npm run build:webview",
     "watch": "tsc -w -p .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "npm run compile && node --test test/*.test.cjs"
   },
   "devDependencies": {
-    "@dagrejs/dagre": "^3.1.4",
+    "esbuild": "^0.27.3",
     "@types/node": "^26.6.11",
     "@types/vscode": "1.96.0",
     "@types/yauzl": "^3.4.0",

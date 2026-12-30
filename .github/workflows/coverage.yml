@@ -47,6 +47,7 @@ jobs:
           npm exec -- cmake-js rebuild --out build/native --parallel "$(nproc)" \
             --CDCMAKE_CXX_FLAGS_RELEASE="--coverage -O0 -g -DNDEBUG" \
             --CDCMAKE_SHARED_LINKER_FLAGS=--coverage
+          npm run build:webview
           npm exec -- tsc -p .
       - name: Run tests with TypeScript coverage
         run: |

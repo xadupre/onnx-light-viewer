@@ -15470,7 +15470,7 @@ test("virtualization retains a multiline label when only its bottom is in the vi
   const update = runInNewContext(
     `(${window.updateConnectionVisibility.toString()})`,
     {
-      connectionPoints: window.connectionPoints,
+      connectionPoints: window.OnnxGraphViewer.connectionPoints,
       connectionLabelBounds: window.connectionLabelBounds,
       intersectsCamera: (left, top, right, bottom) =>
         left <= -5 && right >= -5 && top <= 150 && bottom >= 150,
@@ -15716,7 +15716,7 @@ test("crowded label placement bounds spatial comparisons across candidate attemp
         connectionLabelPosition: window.connectionLabelPosition,
         connectionLabelBounds: window.connectionLabelBounds,
         graphSpatialIndex(items) {
-          const index = window.graphSpatialIndex(items);
+          const index = window.OnnxGraphViewer.graphSpatialIndex(items);
           return {
             update: index.update,
             find(bounds, predicate, budget) {
@@ -15784,7 +15784,7 @@ test("label re-placement refreshes connection visibility and crossing batches on
     shortName: window.shortName,
     wrapConnectionLabel: window.wrapConnectionLabel,
     tensorDescription: window.tensorDescription,
-    graphSpatialIndex: window.graphSpatialIndex,
+    graphSpatialIndex: window.OnnxGraphViewer.graphSpatialIndex,
     connectionLabelPosition: window.connectionLabelPosition,
     connectionLabelBounds: window.connectionLabelBounds,
     updateConnection() {

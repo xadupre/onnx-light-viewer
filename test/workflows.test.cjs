@@ -76,6 +76,11 @@ test("nightly coverage retains the three reports as a workflow artifact", () => 
   assert.match(source, /if-no-files-found: error/);
 });
 
+test("nightly coverage builds the webview library before compiling the extension", () => {
+  const source = workflow("coverage.yml");
+  assert.match(source, /npm run build:webview\s+npm exec -- tsc -p \./);
+});
+
 test("CI runs unit tests on Linux, Windows and macOS ARM64 without building documentation", () => {
   const source = workflow("tests.yml");
   assert.match(source, /runs-on: \$\{\{ matrix\.os \}\}/);

@@ -7,6 +7,7 @@ Notable changes to ONNX Light Viewer, newest first.
 
 - Bump the extension version to 0.4.2.
 - Use onnx-light 0.3.0 and onnx-light-cpu 0.3.0 by default.
+- Add `@xadupre/onnx-graph-viewer`, a standalone TypeScript library (ESM and UMD) that lays out and renders decoded graph JSON as SVG; the extension now uses it for graph layout and rendering ([#31](https://github.com/xadupre/onnx-light-viewer/issues/31)).
 
 0.4.1 (2026-12-08)
 ------------------
