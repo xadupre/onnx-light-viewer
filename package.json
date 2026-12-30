@@ -130,7 +130,7 @@
     "test": "npm run compile && node --test test/*.test.cjs"
   },
   "devDependencies": {
-    "esbuild": "^0.27.3",
+    "esbuild": "^0.28.1",
     "@types/node": "^26.6.11",
     "@types/vscode": "1.96.0",
     "@types/yauzl": "^3.4.0",
