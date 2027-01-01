@@ -130,22 +130,22 @@
     "test": "npm run compile && node --test test/*.test.cjs"
   },
   "devDependencies": {
-    "esbuild": "^0.28.1",
-    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "@types/node": "^26.6.12",
     "@types/vscode": "1.96.0",
     "@types/yauzl": "^3.4.0",
     "@types/yazl": "^3.3.1",
     "@vscode/vsce": "4.1.1",
     "cmake-js": "^9.0.0",
-    "jsdom": "^31.0.1",
-    "markdown-it": "^15.0.3",
+    "jsdom": "^31.3.0",
+    "markdown-it": "^15.2.1",
     "node-addon-api": "^8.9.2",
-    "prettier": "^3.10.1",
-    "typescript": "^7.0.2"
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2"
   },
   "dependencies": {
     "buffer-crc32": "^1.0.0",
-    "fast-xml-parser": "^5.12.1",
+    "fast-xml-parser": "^5.12.2",
     "yaml": "^2.9.1",
     "yauzl": "^3.4.0",
     "yazl": "^3.3.1"
